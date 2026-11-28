@@ -1,9 +1,11 @@
 extends Area2D
 
+const PRELOAD_DISTANCE := 160.0
 @export var target_map: String
 @export var target_spawn: String
 
-var triggered := false
+
+@onready var gate_shape := get_node_or_null("CollisionShape2D") as Node2D
 
 
 func _ready() -> void:
@@ -11,43 +13,19 @@ func _ready() -> void:
 		body_entered.connect(_on_body_entered)
 
 
-func _on_body_entered(body: Node2D) -> void:
-	Dbg.p("[TELEPORT] Body entered: ", body.name)
-
-	if not body.is_in_group("player"):
-		Dbg.p("[TELEPORT] BLOCK: Not player group")
-		return
-
-	if triggered:
-		return
-
-	if SceneManager.player_data == null:
-		Dbg.p("[TELEPORT] BLOCK: player_data NULL")
-		return
-
-	if SceneManager.teleport_lock:
-		Dbg.p("[TELEPORT] BLOCK: teleport_lock = true")
-		return
-
-	triggered = true
-	call_deferred("_teleport")
-
-
-func _teleport() -> void:
+func _process(_delta):
 	var player = SceneManager.player
+	var center := gate_shape.global_position if gate_shape != null else global_position
+	if is_instance_valid(player) and center.distance_squared_to(player.global_position) <= PRELOAD_DISTANCE * PRELOAD_DISTANCE:
+		Client.prefetch_map(target_map)
 
-	if player == null:
-		Dbg.p("[TELEPORT] ERROR: SceneManager.player NULL")
-		triggered = false
+
+func _on_body_entered(body: Node2D) -> void:
+	if body != SceneManager.player or SceneManager.player_data == null:
 		return
-
+	if Client.changing_map or SceneManager.teleport_lock:
+		return
 	if target_map.is_empty() or target_spawn.is_empty():
-		Dbg.p("[TELEPORT] ERROR: target_map hoặc target_spawn chưa được thiết lập")
-		triggered = false
+		push_warning("Chưa cấu hình map hoặc điểm đến của cổng: %s" % name)
 		return
-
-	Dbg.p("[TELEPORT] REQUEST → SERVER")
-	Dbg.p("MAP: ", target_map)
-	Dbg.p("SPAWN: ", target_spawn)
-
 	SceneManager.request_change_map(target_map, target_spawn)

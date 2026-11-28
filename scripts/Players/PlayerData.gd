@@ -18,6 +18,9 @@ var gold : int = 0
 # ===== stamina =====
 var energy : int = 100
 var max_energy : int = 100
+var hp: Variant = null
+var max_hp: Variant = null
+var luck: Variant = null
 
 # ===== level system =====
 var level : int = 1
@@ -139,6 +142,9 @@ func from_dict(data: Dictionary):
 
 	energy = data.get("energy", 100)
 	max_energy = data.get("max_energy", 100)
+	hp = data.get("hp", data.get("health"))
+	max_hp = data.get("max_hp", data.get("max_health"))
+	luck = data.get("luck")
 
 	level = data.get("level", 1)
 	exp = data.get("exp", 0)
@@ -284,5 +290,7 @@ func _parse_slots(src, size: int) -> Array:
 
 
 func apply_server_slots(inv, hb):
-	inventory = _parse_slots(inv, MAX_SLOT)
-	hotbar = _parse_slots(hb, HOTBAR_SIZE)
+	if inv is Array:
+		inventory = _parse_slots(inv, MAX_SLOT)
+	if hb is Array:
+		hotbar = _parse_slots(hb, HOTBAR_SIZE)

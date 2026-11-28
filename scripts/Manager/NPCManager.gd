@@ -55,13 +55,26 @@ var _pending := 0
 
 var _map_exists_cache := {}
 var _warned := {}     # chỉ log cảnh báo map lỗi 1 lần / NPC / map
-var _grids := {}            # tên map -> NavGrid (map tĩnh nên chỉ quét 1 lần)
 var _grid: NavGrid = null
+var _simulation_maps := {}
+var _snapshot_wait := 0.0
+var _latest_snapshot: Dictionary = {}
+const TALK_BUBBLE := preload("res://scn/UI/ChatBubble.tscn")
+enum TalkResult { REJECTED, ACCEPTED, BUSY }
+const TALK_RANGE := 48.0
+const TALK_LEASE_MS := 8000
+var _talk_npc: Node2D
+var _talk_nonce := 0
+var _talk_pending := false
+var _talk_timer := 0.0
+
 
 func _ready():
 	await get_tree().process_frame
-	TimeManager.time_changed.connect(_on_time_changed)
-	WeatherManager.weather_changed.connect(_on_weather_changed)
+	Net.npc_snapshot_received.connect(_receive_npc_snapshot)
+	Net.room_view_cleared.connect(_clear_npc_replicas)
+	Net.npc_talk_result.connect(_on_npc_talk_result)
+	data_ready.connect(_apply_latest_snapshot)
 	load_all()
 
 
@@ -248,32 +261,158 @@ func fix_entry(id: String, entry: Dictionary) -> Dictionary:
 # SPAWN (gọi từ map._ready)
 # ===============================
 func spawn_npcs(current_map: String, parent: Node):
-
 	_map_name = current_map
 	_parent = parent
 	_nodes.clear()
 	_keys.clear()
-	_grid = _grids.get(current_map)
+	_apply_latest_snapshot()
 
-	if _grid == null:
-		var g := NavGrid.new()
-		await g.build(parent, map_rect())
-		if not is_instance_valid(parent) or _parent != parent:
-			return        # trong lúc quét đã đổi map
-		if g.is_ready:
-			_grids[current_map] = g
-			_grid = g
 
-	# dữ liệu đang tải từ server -> đợi xong mới spawn
-	if not _loaded:
-		await data_ready
-		if not is_instance_valid(parent) or _parent != parent:
-			return    # trong lúc đợi đã đổi map
+func _clear_npc_replicas():
+	if Net.is_server:
+		return
+	_end_local_talk(true)
+	_latest_snapshot.clear()
+	for id in _nodes.keys():
+		_despawn(id)
 
-	Dbg.p("=== NPC SPAWN | map:", current_map, "| hour:", TimeManager.hour)
 
-	for id in NPC_IDS:
-		refresh(id)
+func _receive_npc_snapshot(path: String, states: Dictionary):
+	_latest_snapshot = {"path": path, "states": states}
+	_apply_latest_snapshot()
+
+
+func _apply_latest_snapshot():
+	if Net.is_server or not _loaded or not is_instance_valid(_parent) or _latest_snapshot.is_empty():
+		return
+	if _parent.get_parent().scene_file_path != _latest_snapshot.path:
+		return
+
+	var states: Dictionary = _latest_snapshot.states
+	for id in _nodes.keys():
+		if not states.has(id):
+			_despawn(id)
+
+	for id in states:
+		if get_data(id) == null:
+			continue
+		var npc = get_npc_node(id)
+		if npc == null:
+			npc = _spawn(id)
+		if npc != null:
+			npc.apply_network_state(states[id])
+
+
+func _prepare_simulation_nodes(node: Node):
+	var script: Script = node.get_script()
+	if script != null and script.resource_path != "res://scripts/Teleport.gd":
+		if script.resource_path == "res://scripts/Buildings/door.gd":
+			node.collision_layer = 0
+		node.set_script(null)
+	if node is Area2D:
+		node.monitoring = false
+		node.monitorable = false
+	for child in node.get_children():
+		_prepare_simulation_nodes(child)
+
+
+func _create_simulation_map(path: String):
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return
+	var map := packed.instantiate()
+	var ysort := map.get_node_or_null("YSort") as Node2D
+	if ysort == null or (map.get("is_indoor") == true and map.get("allow_npcs") != true):
+		map.free()
+		_simulation_maps[path] = {}
+		return
+
+	_prepare_simulation_nodes(map)
+	var viewport := SubViewport.new()
+	viewport.world_2d = World2D.new()
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(viewport)
+	viewport.add_child(map)
+
+	var sim := {
+		"name": String(map.name), "parent": ysort, "nodes": {},
+		"keys": {}, "done": {}, "grid": NavGrid.new(),
+		"ready": false, "schedule": [], "talks": {}
+	}
+	_simulation_maps[path] = sim
+	_parent = ysort
+	var bounds := map_rect()
+	_parent = null
+	await sim.grid.build(ysort, bounds)
+	sim.ready = true
+
+
+func _physics_process(delta):
+	if not Net.is_server or not _loaded or not TimeManager.synced:
+		return
+
+	_snapshot_wait -= delta
+	var publish := _snapshot_wait <= 0.0
+	if publish:
+		_snapshot_wait = 0.1
+
+	var occupied := {}
+	for peer in Net.players.values():
+		var path: String = peer.get("map", "")
+		if not path.is_empty():
+			occupied[path] = true
+
+	for path in occupied:
+		if not _simulation_maps.has(path):
+			_create_simulation_map(path)
+
+	var schedule := [TimeManager.total_days, TimeManager.hour, TimeManager.minute, WeatherManager.current_weather]
+	var snapshots := {}
+	for path in _simulation_maps:
+		var sim: Dictionary = _simulation_maps[path]
+		if sim.is_empty() or not sim.ready:
+			continue
+		_map_name = sim.name
+		_parent = sim.parent
+		_nodes = sim.nodes
+		_keys = sim.keys
+		_done = sim.done
+		_grid = sim.grid
+		var talks: Dictionary = sim.talks
+		for id in talks.keys():
+			var talk: Dictionary = talks[id]
+			var peer: Dictionary = Net.players.get(talk.peer, {})
+			if peer.is_empty() or peer.map != path or peer.revision != talk.revision or Time.get_ticks_msec() >= talk.expires:
+				talks.erase(id)
+				refresh(id)
+		if sim.schedule != schedule:
+			sim.schedule = schedule
+			for id in NPC_IDS:
+				if not talks.has(id):
+					refresh(id)
+
+		var states := {}
+		for id in _nodes:
+			var npc = get_npc_node(id)
+			if npc == null:
+				continue
+			if talks.has(id):
+				npc.pause_for_dialog(Net.players[talks[id].peer].pos)
+			else:
+				npc._physics_process(delta)
+			if publish and occupied.has(path):
+				states[id] = npc.network_state()
+		if publish and occupied.has(path):
+			snapshots[path] = states
+
+	_parent = null
+	_map_name = ""
+	_grid = null
+	_nodes = {}
+	_keys = {}
+	_done = {}
+	if publish:
+		Net.publish_npcs(snapshots)
 
 
 # vị trí đích: ưu tiên Marker2D tên "<Id>_<spot>" trong map (vd Karen_counter),
@@ -568,7 +707,9 @@ func _spawn(id: String):
 		return null
 
 	node.npc_id = id
+	node.network_replica = not Net.is_server
 	_parent.add_child(node)
+	node.set_physics_process(false)
 	_nodes[id] = node
 
 	Dbg.p("SPAWN NPC:", id)
@@ -579,6 +720,8 @@ func _despawn(id: String):
 	var node = _nodes.get(id)
 
 	if node != null and is_instance_valid(node):
+		if node == _talk_npc:
+			_end_local_talk(true)
 		node.queue_free()
 		Dbg.p("DESPAWN NPC:", id)
 
@@ -589,16 +732,6 @@ func _despawn(id: String):
 # ===============================
 # SIGNAL
 # ===============================
-func _on_time_changed(_hour, _minute):
-	for id in NPC_IDS:
-		refresh(id)
-
-
-func _on_weather_changed(_weather):
-	for id in NPC_IDS:
-		refresh(id)
-
-
 # ===============================
 # EVENT
 # ===============================
@@ -740,3 +873,96 @@ func _find_exit_marker(building: String) -> Variant:
 func npc_arrived(id: String):
 	_done[id] = _keys.get(id, "")
 	_despawn(id)
+
+func request_npc_talk(npc: Node2D):
+	if not Net.online or is_instance_valid(_talk_npc) or DialogManager.is_showing:
+		return
+	_talk_npc = npc
+	_talk_nonce += 1
+	_talk_pending = true
+	_talk_timer = 5.0
+	Net.send_npc_talk(npc.npc_id, _talk_nonce, "start")
+
+
+func _on_npc_talk_result(nonce: int, result: int):
+	if nonce != _talk_nonce or not is_instance_valid(_talk_npc):
+		return
+	if result != TalkResult.ACCEPTED:
+		if _talk_pending and result == TalkResult.BUSY:
+			_show_busy_bubble(_talk_npc)
+		_end_local_talk(true)
+	elif _talk_pending:
+		_talk_pending = false
+		_talk_timer = 2.0
+		_talk_npc.begin_dialog()
+
+
+func _show_busy_bubble(npc: Node2D):
+	var previous := npc.get_node_or_null("NpcBusyBubble")
+	if previous != null:
+		npc.remove_child(previous)
+		previous.queue_free()
+	var bubble = TALK_BUBBLE.instantiate()
+	bubble.name = "NpcBusyBubble"
+	npc.add_child(bubble)
+	var display_name: String = npc.data.npc_name if npc.data != null else npc.npc_id
+	bubble.setup("%s đang bận" % display_name)
+
+
+func _process(delta):
+	if not is_instance_valid(_talk_npc):
+		return
+	if not _talk_pending and not DialogManager.is_showing:
+		_end_local_talk(false)
+		return
+	_talk_timer -= delta
+	if _talk_timer > 0.0:
+		return
+	if _talk_pending:
+		_end_local_talk(false)
+	else:
+		_talk_timer = 2.0
+		Net.send_npc_talk(_talk_npc.npc_id, _talk_nonce, "keep")
+
+
+func _end_local_talk(close_dialog: bool):
+	if not is_instance_valid(_talk_npc):
+		return
+	Net.send_npc_talk(_talk_npc.npc_id, _talk_nonce, "stop")
+	_talk_npc = null
+	if close_dialog and not _talk_pending:
+		DialogManager.force_close()
+	_talk_pending = false
+
+
+func update_npc_talk(peer_id: int, player: Dictionary, id: String, nonce: int, action: String) -> int:
+	var sim: Dictionary = _simulation_maps.get(player.map, {})
+	if sim.is_empty() or not sim.ready:
+		return TalkResult.REJECTED
+	var npc = sim.nodes.get(id)
+	var talk: Dictionary = sim.talks.get(id, {})
+	var owns_talk: bool = not talk.is_empty() and talk.peer == peer_id and talk.nonce == nonce
+	if action == "stop":
+		if owns_talk:
+			talk.expires = 0
+		return TalkResult.ACCEPTED if owns_talk else TalkResult.REJECTED
+	if not is_instance_valid(npc) or not player.has_pos or npc.global_position.distance_to(player.pos) > TALK_RANGE:
+		if owns_talk:
+			talk.expires = 0
+		return TalkResult.REJECTED
+	if action == "keep" and owns_talk and talk.expires > Time.get_ticks_msec():
+		talk.expires = Time.get_ticks_msec() + TALK_LEASE_MS
+		return TalkResult.ACCEPTED
+	if action != "start":
+		return TalkResult.REJECTED
+	if not talk.is_empty():
+		return TalkResult.BUSY
+	for active_talk in sim.talks.values():
+		if active_talk.peer == peer_id:
+			return TalkResult.REJECTED
+	sim.talks[id] = {
+		"peer": peer_id, "nonce": nonce, "revision": player.revision,
+		"expires": Time.get_ticks_msec() + TALK_LEASE_MS
+	}
+	npc.pause_for_dialog(player.pos)
+	return TalkResult.ACCEPTED

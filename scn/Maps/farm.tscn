@@ -56,6 +56,7 @@ size = Vector2(72.625, 6.625)
 script = ExtResource("1_mdcsu")
 
 [node name="Map" type="Sprite2D" parent="." unique_id=660203788]
+z_index = -3
 texture_filter = 1
 texture = ExtResource("1_1xrin")
 centered = false
@@ -212,7 +213,7 @@ shape = SubResource("RectangleShape2D_hf0jr")
 [node name="ToForest" type="Area2D" parent="." unique_id=1323395951]
 script = ExtResource("5_hf0jr")
 target_map = "res://scn/Maps/forest.tscn"
-target_spawn = "SpawnFarm"
+target_spawn = "Farm_enter"
 metadata/_edit_lock_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ToForest" unique_id=940518569]

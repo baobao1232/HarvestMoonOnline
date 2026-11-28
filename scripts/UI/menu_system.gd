@@ -26,6 +26,8 @@ func _ready():
 
 func setup_menu():
 	items = grid.get_children()
+	for i in items.size():
+		items[i].pressed.connect(_activate_item.bind(i))
 	reset_cursor()
 
 # ===============================
@@ -98,6 +100,12 @@ func move(dir: Vector2):
 # ===============================
 # CONFIRM
 # ===============================
+func _activate_item(item_index: int):
+	if UIManager.input_mode == "menu":
+		index = item_index
+		confirm()
+
+
 func confirm():
 	match index:
 		0:
@@ -120,7 +128,7 @@ func confirm():
 
 		3:
 			UIManager.close()
-			UIManager.open(preload("res://scn/UI/EquipUI.tscn"), null, "equip")
+			UIManager.open(preload("res://scn/UI/PlayerProfile.tscn"), null, "profile")
 
 		4:
 			Dbg.p("SHOP")
@@ -134,35 +142,9 @@ func confirm():
 # LOGOUT - XÓA SẠCH + CHUYỂN LOGIN
 # ===============================
 func logout():
-	Dbg.p("=== LOGOUT START ===")
-	Net.leave()
-	if is_instance_valid(SaveManager) and is_instance_valid(SaveManager.player):
-		Server.logout()
+	await Server.return_to_login()
 
-	SaveManager.player = null
-	SaveManager.current_user = ""
 
-	InventoryManager.current_player = null
-	InventoryManager.slots = []
-	SceneManager.player_data = null
-
-	UIManager.reset_all()
-
-	var root = get_tree().root
-
-	var hud = root.get_node_or_null("Hud")
-	if hud:
-		hud.queue_free()
-
-	var daynight = root.get_node_or_null("DayNight")
-	if daynight:
-		daynight.queue_free()
-
-	# 🔥 KHÔNG await nữa
-	get_tree().change_scene_to_file("res://scn/Login.tscn")
-
-	Dbg.p("✅ LOGOUT DONE")
-	
 # ===== HELPER: TÌM FILE LOGIN =====
 func find_login_scene(dir: DirAccess, path: String):
 	for file in dir.get_files():

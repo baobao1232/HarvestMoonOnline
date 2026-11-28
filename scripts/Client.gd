@@ -3,15 +3,14 @@ extends Node
 
 const PLAYER_SCENE = preload("res://scn/Player/Player.tscn")
 const REMOTE_SCRIPT = preload("res://scripts/Players/remote_player.gd")
-# map riêng tư: không hiện người chơi khác (mỗi người 1 farm riêng)
-const PRIVATE_MAPS := ["res://scn/Maps/farm.tscn"]
 const BUBBLE_SCENE = preload("res://scn/UI/ChatBubble.tscn")
 
+var changing_map := false
 var player = null
 var player_data : PlayerData = null
 
 var other_players = {}   # peer_id -> node (chỉ những người cùng map)
-var remote_data = {}     # peer_id -> {name,map,pos,has_pos,anim}  (tất cả người online)
+var remote_data = {}     # peer_id -> {name,map,pos,has_pos,anim}  (người cùng khu)
 
 
 # =========================
@@ -21,9 +20,8 @@ func _ready():
 
 	Net.remote_joined.connect(_on_remote_joined)
 	Net.remote_state.connect(_on_remote_state)
-	Net.remote_map.connect(_on_remote_map)
 	Net.remote_left.connect(_on_remote_left)
-	Net.server_lost.connect(_on_server_lost)
+	Net.room_view_cleared.connect(_on_room_view_cleared)
 
 	Server.map_changed.connect(_on_map_changed)
 	Server.drop_spawned.connect(_on_drop_spawned)
@@ -53,6 +51,8 @@ func _on_remote_state(id, pos, anim, ts, item):
 	var d = remote_data[id]
 	d.pos = pos
 	d.anim = anim
+	d.ts = ts
+	d.item = item
 
 	var p = other_players.get(id)
 
@@ -62,21 +62,13 @@ func _on_remote_state(id, pos, anim, ts, item):
 		d.has_pos = true
 		_sync_remote(id)
 
-func _on_remote_map(id, map):
-	if not remote_data.has(id):
-		return
-	remote_data[id].map = map
-	remote_data[id].has_pos = false
-	_sync_remote(id)
-
-
 func _on_remote_left(id):
 	remote_data.erase(id)
 	_despawn_remote(id)
 	Dbg.p("❌ PLAYER LEFT:", id)
 
 
-func _on_server_lost():
+func _on_room_view_cleared():
 	for id in other_players.keys():
 		_despawn_remote(id)
 	remote_data.clear()
@@ -90,7 +82,7 @@ func _sync_remote(id):
 
 	var d = remote_data[id]
 	var cur = _current_map_path()
-	var same_map = (d.map == cur) and not (cur in PRIVATE_MAPS)
+	var same_map = d.map == cur and not changing_map
 
 	var p = other_players.get(id)
 	if p != null and not is_instance_valid(p):
@@ -114,6 +106,7 @@ func _spawn_remote(id, d):
 
 	player.get_parent().add_child(p)     # cùng YSort với player local
 	p.setup(d.name, d.pos, d.anim)
+	p.push_state(d.pos, d.anim, d.ts, d.item)
 
 	other_players[id] = p
 	Dbg.p("👤 SPAWN REMOTE:", id, d.name)
@@ -130,87 +123,107 @@ func _despawn_remote(id):
 # =========================
 # MAP
 # =========================
-func _on_map_changed(path, spawn):
-	change_map_local(path, spawn)
+const MAX_PREFETCHED_MAPS := 3
+var _loading_maps := {}
+var _prefetched_maps := {}
 
 
-func change_map_local(path, spawn):
+func prefetch_map(path: String):
+	if _loading_maps.has(path) or _prefetched_maps.has(path) or path.is_empty():
+		return
+	if _loading_maps.size() >= MAX_PREFETCHED_MAPS or not ResourceLoader.exists(path, "PackedScene"):
+		return
+	if ResourceLoader.load_threaded_request(path, "PackedScene") == OK:
+		_loading_maps[path] = true
 
-	var tree = get_tree()
-	var root = tree.root
 
-	var old_map = tree.current_scene
-	var new_map = load(path).instantiate()
+func _process(_delta):
+	for path in _loading_maps.keys():
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		_loading_maps.erase(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			_prefetched_maps[path] = ResourceLoader.load_threaded_get(path)
+			if _prefetched_maps.size() > MAX_PREFETCHED_MAPS:
+				_prefetched_maps.erase(_prefetched_maps.keys()[0])
 
-	root.add_child(new_map)
-	tree.current_scene = new_map
 
-	await tree.process_frame
+func _on_map_changed(path: String, spawn: String):
+	if changing_map:
+		return
+	changing_map = true
+	_commit_map.call_deferred(path, spawn)
 
-	# ===== PLAYER =====
-	if player == null or not is_instance_valid(player):
-		player = PLAYER_SCENE.instantiate()
 
-	SceneManager.player = player   # <-- THÊM DÒNG NÀY
+func _commit_map(path: String, spawn: String):
+	if not is_instance_valid(player_data):
+		changing_map = false
+		return
+	var tree := get_tree()
+	var old_map := tree.current_scene
+	prefetch_map(path)
 
-	player.dat_scene = preload("res://scn/Farms/DatTrongCay.tscn")
+	while _loading_maps.has(path):
+		await tree.process_frame
+		if tree.current_scene != old_map or not is_instance_valid(player_data):
+			changing_map = false
+			return
 
-	var ysort = new_map.find_child("YSort", true, false)
+	var packed: PackedScene = _prefetched_maps.get(path)
+	if packed == null:
+		# Covers a destination requested while all preload slots were busy.
+		packed = load(path) as PackedScene if ResourceLoader.exists(path, "PackedScene") else null
+	if packed == null:
+		push_warning("Không tải được map: %s" % path)
+		changing_map = false
+		return
 
-	if player.get_parent():
-		player.get_parent().remove_child(player)
-
-	if ysort:
-		ysort.add_child(player)
-	else:
-		new_map.add_child(player)
-
-	# ===== SPAWN / LOAD SAVE =====
-	var spawn_node = null
-
-	if spawn != "":
-		spawn_node = new_map.find_child(spawn, true, false)
-
+	var new_map := packed.instantiate()
+	var ysort := new_map.find_child("YSort", true, false)
+	var spawn_node: Node2D
+	if not spawn.is_empty():
+		spawn_node = new_map.find_child(spawn, true, false) as Node2D
 	if spawn_node == null:
-		spawn_node = new_map.find_child("Spawn", true, false)
+		spawn_node = new_map.find_child("Spawn", true, false) as Node2D
 
-	if player_data != null and player_data.is_newbie:
-		# 🎁 đồ khởi đầu (chỉ 1 lần)
-		InventoryManager.set_player(player_data)
-		for id in {"khoailang": 10, "cuoc_normal": 1, "cucai_s": 1}:
-			var it = ItemDb.items.get(id)
-			if it:
-				InventoryManager.add_item(it, {"khoailang": 10, "cuoc_normal": 1, "cucai_s": 1}[id])
+	if not is_instance_valid(player):
+		player = PLAYER_SCENE.instantiate()
+	elif player.get_parent():
+		player.get_parent().remove_child(player)
+	SceneManager.player = player
+	player.dat_scene = preload("res://scn/Farms/DatTrongCay.tscn")
+	var player_parent := ysort if ysort != null else new_map
+	player_parent.add_child(player)
 
-		if spawn_node:
-			player.global_position = spawn_node.global_position
-			Server._save_remote(true)
-		else:
-			player.global_position = Vector2.ZERO
-
+	if player_data.is_newbie or not spawn.is_empty():
+		player.global_position = spawn_node.global_position if spawn_node else Vector2.ZERO
 		player_data.is_newbie = false
-
-	elif spawn != "" and spawn_node != null:
-		player.global_position = spawn_node.global_position
-
-	elif player_data != null:
+	else:
 		player.global_position = player_data.pos
 
-	else:
-		player.global_position = Vector2.ZERO
+	if is_instance_valid(old_map):
+		old_map.get_parent().remove_child(old_map)
+		old_map.queue_free()
 
+	# Set the network map before destination doors run _ready.
+	var first_map := Net.my_map.is_empty()
+	Net.send_map(path)
+	tree.root.add_child(new_map)
+	tree.current_scene = new_map
+
+	player.reset_physics_interpolation()
 	if player.has_method("snap_camera"):
 		player.snap_camera()
-		
 	if player.has_method("apply_equipment"):
 		player.apply_equipment()
 
-	# ===== SPAWN LẠI NGƯỜI CHƠI KHÁC Ở MAP MỚI =====
+	changing_map = false
 	for id in remote_data.keys():
 		_sync_remote(id)
-
-	if old_map and is_instance_valid(old_map):
-		old_map.queue_free()
+	Server.request_save_position(player.global_position.round(), path, true)
+	if first_map:
+		Server.connect_multiplayer()
 
 
 # =========================

@@ -88,6 +88,8 @@ func _setup_camera():
 # AUTO SAVE (ANTI SPAM)
 # ===============================
 func _process(delta):
+	if Client.changing_map or get_tree().current_scene != self:
+		return
 
 	var player = get_tree().get_first_node_in_group("local_player")
 
@@ -123,6 +125,8 @@ func _process(delta):
 # MOBILE SAVE
 # ===============================
 func _notification(what):
+	if Client.changing_map or not is_inside_tree() or get_tree().current_scene != self:
+		return
 
 	if what == NOTIFICATION_APPLICATION_PAUSED \
 	or what == NOTIFICATION_WM_GO_BACK_REQUEST:

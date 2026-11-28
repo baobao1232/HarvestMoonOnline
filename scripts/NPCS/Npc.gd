@@ -36,6 +36,10 @@ var target_pos := Vector2.ZERO
 var moving := false
 var last_dir := "down"
 var in_dialog := false
+var network_replica := false
+var _network_position := Vector2.ZERO
+var _has_network_position := false
+var _network_talking := false
 
 var anchor := Vector2.ZERO      # điểm đích gốc theo lịch
 var _wandering := false
@@ -68,8 +72,37 @@ func _ready():
 		if sprite.sprite_frames.has_animation(a):
 			sprite.sprite_frames.set_animation_loop(a, true)
 
-	setup_breathing()
+	set_process(network_replica)
+	if not Net.is_server:
+		setup_breathing()
 	play_idle()
+
+func network_state() -> Dictionary:
+	return {"pos": global_position, "anim": String(sprite.animation), "entry": entry, "moving": moving and not _network_talking}
+
+
+func apply_network_state(snapshot: Dictionary):
+	entry = snapshot.entry
+	_network_position = snapshot.pos
+	if not _has_network_position or global_position.distance_to(_network_position) > 96.0:
+		place(_network_position)
+		_has_network_position = true
+	var animation := StringName(snapshot.anim)
+	if sprite.sprite_frames.has_animation(animation):
+		if not snapshot.moving and animation in [&"down", &"left", &"right", &"up"]:
+			if sprite.animation != animation or sprite.is_playing():
+				sprite.animation = animation
+				sprite.stop()
+				sprite.frame = 0
+		elif sprite.animation != animation or not sprite.is_playing():
+			sprite.play(animation)
+	set_breathing(not snapshot.moving)
+
+
+func _process(delta):
+	if network_replica and _has_network_position:
+		global_position = global_position.lerp(_network_position, 1.0 - exp(-18.0 * delta))
+
 
 # ===============================
 # BREATHING
@@ -122,6 +155,7 @@ func _arrive():
 # MOVEMENT
 # ===============================
 func _physics_process(delta):
+	_network_talking = false
 
 	# đang ở chế độ ma: trả va chạm khi đủ lâu và không ai đè lên
 	# (đặt trước dialog để luôn được dọn)
@@ -168,7 +202,8 @@ func _physics_process(delta):
 	velocity = to_goal.normalized() * spd
 	set_breathing(false)
 	update_animation(to_goal)
-	_open_doors_ahead(to_goal)
+	if not Net.is_server:
+		_open_doors_ahead(to_goal)
 	move_and_slide()
 	global_position = NpcManager.clamp_to_map(global_position, 8.0)
 
@@ -275,13 +310,20 @@ func play_idle():
 		sprite.stop()
 		sprite.frame = 0
 
+func pause_for_dialog(player_position: Vector2):
+	_network_talking = true
+	velocity = Vector2.ZERO
+	_face_position(player_position)
+
+
 func face_player():
-
 	var player = SceneManager.player
-	if player == null:
-		return
+	if is_instance_valid(player):
+		_face_position(player.global_position)
 
-	var dir = player.global_position - global_position
+
+func _face_position(position_to_face: Vector2):
+	var dir := position_to_face - global_position
 
 	if abs(dir.x) > abs(dir.y):
 		last_dir = "right" if dir.x > 0 else "left"
@@ -299,7 +341,15 @@ func interact():
 	if data == null:
 		return
 
-	face_player()
+	if network_replica:
+		NpcManager.request_npc_talk(self)
+	else:
+		begin_dialog()
+
+
+func begin_dialog():
+	if not network_replica:
+		face_player()
 
 	var ctx := NpcManager.make_context()
 
@@ -337,7 +387,8 @@ func give_gift(item_id: String) -> bool:
 	if data == null:
 		return false
 
-	face_player()
+	if not network_replica:
+		face_player()
 
 	var r := data.give_gift(item_id, NpcManager.make_context())
 	_show(r.lines)

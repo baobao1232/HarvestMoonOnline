@@ -102,7 +102,9 @@ func _on_login_result(success, msg, player_data):
 	# =========================
 	var map_path = SaveManager.player.map
 
+	var first_spawn := SaveManager.player.is_newbie
 	if map_path == "" or map_path == null or not ResourceLoader.exists(map_path):
+		first_spawn = true
 		map_path = "res://scn/Maps/farm.tscn"
 		SaveManager.player.map = map_path
 		SaveManager.player.pos = Vector2.ZERO
@@ -113,9 +115,7 @@ func _on_login_result(success, msg, player_data):
 		_set_status("Đang đồng bộ thời gian...")
 		await TimeManager.time_synced
 		
-	Net.join(Net.server_ip, SaveManager.player.name)
-	Server.request_change_map(map_path, "Spawn")
-	queue_free()
+	Server.request_change_map(map_path, "Spawn" if first_spawn else "")
 
 # =========================
 # UI HELPER

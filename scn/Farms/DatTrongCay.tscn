@@ -19,9 +19,11 @@ collision_layer = 2
 collision_mask = 0
 
 [node name="Dat" type="Sprite2D" parent="StaticBody2D" unique_id=1360366978]
+z_index = -2
 texture = ExtResource("2_df0n1")
 
 [node name="Dat_DaTuoi" type="Sprite2D" parent="StaticBody2D" unique_id=2078063556]
+z_index = -2
 texture = ExtResource("3_4vjnp")
 
 [node name="HatGiong" type="Sprite2D" parent="StaticBody2D" unique_id=141009535]

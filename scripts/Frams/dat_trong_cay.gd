@@ -16,35 +16,20 @@ var crop_data = null
 var growth_stage := 0
 var current_day := 0
 
-var player = null
+var _show_growth := false
 
 
 func _ready():
+	grow_label.hide()
 	update_visual()
 
 
-# ===============================
-# LABEL: hiện khi người chơi đứng trên ô này
-# ===============================
-func _process(_delta):
-
-	if player == null or not is_instance_valid(player):
-		player = get_tree().get_first_node_in_group("local_player")
-
-	if player == null:
-		return
-
-	var tile_size = 16
-
-	var player_tile = Vector2(
-		floor((player.global_position.x - 8) / tile_size) * tile_size,
-		floor((player.global_position.y - 8) / tile_size) * tile_size
-	)
-
-	if player_tile == get_grid_pos():
+func set_growth_label_active(enabled: bool):
+	_show_growth = enabled
+	if enabled:
 		update_grow_label()
 	else:
-		grow_label.visible = false
+		grow_label.hide()
 
 
 # ===============================
@@ -66,6 +51,8 @@ func apply_data(d: Dictionary):
 	current_day = int(d.get("day", 0))
 
 	update_visual()
+	if _show_growth:
+		update_grow_label()
 
 # ===============================
 # VISUAL

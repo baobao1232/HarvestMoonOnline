@@ -2,12 +2,13 @@ extends CharacterBody2D
 # res://scripts/Players/remote_player.gd
 # Snapshot interpolation: hiển thị người khác chậm DELAY giây để luôn có 2 điểm nội suy.
 
-const DELAY := 0.1            # tăng lên 0.15 nếu mạng ngoài internet hay rớt gói
+const DELAY := 0.15
 const TELEPORT_DIST := 200.0
 const MAX_EXTRAPOLATE := 0.08
 
 var buf: Array = []           # mỗi phần tử: {t, pos, anim}   (t theo giờ của máy mình, giây)
 var offset_ms := INF          # chênh lệch đồng hồ giữa người gửi và máy mình
+var _last_sender_ms := -INF
 var item_show: TextureRect
 var shown_item := "@none"
 
@@ -16,6 +17,7 @@ var shown_item := "@none"
 
 
 func _ready():
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	collision_layer = 0
 	collision_mask = 0
 
@@ -42,29 +44,33 @@ func setup(pname: String, pos: Vector2, anim_name: String):
 	name_label.text = pname
 	buf.clear()
 	offset_ms = INF
+	_last_sender_ms = -INF
 	_play(anim_name)
 
 
 func push_state(pos: Vector2, anim_name: String, ts: float, item: String = ""):
-	var now_ms := float(Time.get_ticks_msec())
+	if ts <= _last_sender_ms:
+		return
 
-	# ước lượng chênh lệch đồng hồ: lấy giá trị nhỏ nhất (gói nhanh nhất = ít trễ nhất)
-	var o := now_ms - ts
-	if o < offset_ms:
-		offset_ms = o
-	else:
-		offset_ms += 0.02     # nhích nhẹ để theo kịp lệch đồng hồ theo thời gian
-
-	var t := (ts + offset_ms) / 1000.0
-
-	# teleport / đổi map → bỏ buffer cũ
-	if not buf.is_empty() and buf[-1].pos.distance_to(pos) > TELEPORT_DIST:
+	var observed_offset := float(Time.get_ticks_msec()) - ts
+	var discontinuity: bool = not buf.is_empty() and (
+		buf[-1].pos.distance_to(pos) > TELEPORT_DIST or ts - _last_sender_ms > 1000.0
+	)
+	if discontinuity:
 		buf.clear()
 		global_position = pos
+		offset_ms = INF
 
-	# bỏ gói đến muộn/trùng thứ tự
-	if not buf.is_empty() and t <= buf[-1].t:
-		return
+	if offset_ms == INF:
+		offset_ms = observed_offset
+	else:
+		# Slew the clock estimate without compressing or reversing snapshot order.
+		var elapsed_ms := ts - _last_sender_ms
+		var max_correction := minf(2.0, elapsed_ms * 0.1)
+		var correction := max_correction if observed_offset < offset_ms else 0.02
+		offset_ms = move_toward(offset_ms, observed_offset, correction)
+	_last_sender_ms = ts
+	var t := (ts + offset_ms) / 1000.0
 
 	buf.append({"t": t, "pos": pos, "anim": anim_name, "item": item})
 

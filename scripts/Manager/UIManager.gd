@@ -29,6 +29,7 @@ func open(scene: PackedScene, parent = null, mode := "menu"):
 	if ui_root == null:
 		ui_root = CanvasLayer.new()
 		ui_root.name = "UIRoot"
+		ui_root.layer = 2
 		root.add_child(ui_root)
 
 	# luôn add vào UI layer (tránh camera / world scale)
@@ -41,6 +42,15 @@ func open(scene: PackedScene, parent = null, mode := "menu"):
 
 	current_ui = ui
 	input_mode = mode
+	_update_controls_layer(true)
+
+
+func _update_controls_layer(menu_open: bool):
+	var controls := get_tree().root.get_node_or_null("Dpad") as CanvasLayer
+	if controls != null:
+		controls.layer = 3 if menu_open else 0
+
+
 # CLOSE UI
 # ===============================
 func close():
@@ -50,6 +60,7 @@ func close():
 
 	current_ui = null
 	input_mode = "player"
+	_update_controls_layer(false)
 
 	Dbg.p("🔴 CLOSE UI")
 

@@ -12,5 +12,7 @@ func _ready():
 
 
 func _exit_tree():
+	if FarmManager.farm_parent != ysort:
+		return
 	FarmManager.clear_tiles()
 	FarmManager.farm_parent = null

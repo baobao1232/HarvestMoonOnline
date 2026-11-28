@@ -11,6 +11,7 @@ enum ShadowType {
 @export var target_path : NodePath
 @export var trunk_path : NodePath
 @export var foot_path : NodePath
+@export var anchor_to_sprite_feet := false
 
 # ----- giữ lại để scene cũ không mất giá trị -----
 @export var length_max : float = 0.0
@@ -24,7 +25,6 @@ enum ShadowType {
 @export var skew_min : float = 0.4
 @export var alpha_low : float = 0.25
 @export var alpha_high : float = 0.45
-const LAMP_GROUP := "street_lamp"
 @export var lamp_alpha : float = 0.5
 @export var lamp_flatten : float = 0.3
 @export var lamp_skew_max : float = 1.5
@@ -32,6 +32,10 @@ const LAMP_GROUP := "street_lamp"
 var target
 var trunk
 var foot
+var _frame_bottom_padding := {}
+var _lamp_revision := -1
+var _lamp_base := Vector2.INF
+var _cached_lamp := {}
 
 
 func _ready():
@@ -79,30 +83,47 @@ func _process(_delta):
 		return
 
 	offset = Vector2(0, -texture.get_height() * 0.5)
+	if anchor_to_sprite_feet:
+		offset.y += _bottom_padding(texture)
 
 	var base: Vector2 = get_base_position()
 	var w: float = get_width_scale()
 
-		# ===== TỐI / CHẠNG VẠNG: bóng từ đèn đường =====
+	# ===== TỐI / CHẠNG VẠNG: bóng từ đèn đường =====
 	if h < 0.15:
+		var reach: float = texture.get_height() * absf(lamp_skew_max) + texture.get_width() * w * 0.5
+		var bounds := get_canvas_transform() * Rect2(base - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)
+		if not bounds.intersects(get_viewport_rect(), true):
+			visible = false
+			return
 		var lamp := _find_lamp(base)
 		if lamp.is_empty():
 			visible = false
 			return
 
-		var off: Vector2 = base - lamp.pos
+		var source: Vector2 = lamp.ground_pos if anchor_to_sprite_feet else lamp.pos
+		var off: Vector2 = base - source
 		var dist: float = off.length()
+		if anchor_to_sprite_feet and dist <= 0.01:
+			visible = false
+			return
 		var dir_l: Vector2 = off / dist if dist > 0.01 else Vector2(0, 1)
 
 		# độ dài bóng: xa đèn thì dài hơn, gần chân đèn thì ngắn
-		var len_k: float = clampf(dist / lamp_skew_div, 0.15, lamp_skew_max)
+		var min_length := 0.0 if anchor_to_sprite_feet else 0.15
+		var len_k: float = clampf(dist / lamp_skew_div, min_length, lamp_skew_max)
+		var x_axis := Vector2(w, 0.0)
+		if anchor_to_sprite_feet:
+			# Keep the silhouette wide when the light is directly to either side.
+			var side := Vector2(-dir_l.y, dir_l.x)
+			x_axis = side * w if side.x >= 0.0 else -side * w
 
 		# cột Y: đỉnh sprite (local y = -1 đơn vị chiều cao) đổ về hướng dir_l
 		# dấu "-" vì local y của đỉnh là âm
 		var y_axis: Vector2 = -dir_l * len_k
 
 		global_transform = Transform2D(
-			Vector2(w, 0.0),
+			x_axis,
 			y_axis,
 			base
 		)
@@ -114,12 +135,10 @@ func _process(_delta):
 	var push: float = lerpf(length_max, length_min, h)
 
 	# Bóng player luôn bắt đầu sát chân
-	var origin: Vector2 = base + dir * push
-
-	if shadow_type == ShadowType.PLAYER:
-		origin += Vector2(0, -1)
-	else:
-		origin.y += foot_offset
+	var origin: Vector2 = base
+	if not anchor_to_sprite_feet:
+		origin += dir * push
+		origin.y += -1.0 if shadow_type == ShadowType.PLAYER else foot_offset
 
 	var sx2: float = dir.x * lerpf(skew_max, skew_min, h)
 	var sy: float = lerpf(min_flatten, flatten, absf(dir.y)) * lerpf(1.0, 0.6, h)
@@ -141,6 +160,9 @@ func get_base_position() -> Vector2:
 	match shadow_type:
 
 		ShadowType.PLAYER:
+			if anchor_to_sprite_feet and target is AnimatedSprite2D:
+				var local_feet := Vector2(0, texture.get_height() * 0.5 - _bottom_padding(texture))
+				return target.to_global(target.offset + local_feet)
 			if foot:
 				return foot.global_position
 			var parent = target.get_parent()
@@ -162,6 +184,18 @@ func get_base_position() -> Vector2:
 # ===============================
 # BỀ NGANG
 # ===============================
+func _bottom_padding(frame: Texture2D) -> float:
+	if not _frame_bottom_padding.has(frame):
+		var image := frame.get_image()
+		var padding := 0.0
+		if image != null and not image.is_empty():
+			var bounds := image.get_used_rect()
+			if bounds.has_area():
+				padding = image.get_height() - bounds.end.y
+		_frame_bottom_padding[frame] = padding
+	return _frame_bottom_padding[frame]
+
+
 func get_width_scale() -> float:
 
 	match shadow_type:
@@ -173,19 +207,10 @@ func get_width_scale() -> float:
 			return 1.2
 
 	return 1.0
-# đèn sáng gần nhất có phủ tới điểm p (k: 0..1, càng gần càng lớn)
-func _find_lamp(p: Vector2) -> Dictionary:
-	var best := {}
-	var best_k := 0.0
-	for l in get_tree().get_nodes_in_group(LAMP_GROUP):
-		if not l.has_method("get_light_info"):
-			continue
-		var info: Dictionary = l.get_light_info()
-		if info.is_empty():
-			continue
-		var k: float = 1.0 - p.distance_to(info.pos) / info.radius
-		if k > best_k:
-			best_k = k
-			best = info
-			best["k"] = k
-	return best
+func _find_lamp(base: Vector2) -> Dictionary:
+	ShadowManager.refresh_lamps()
+	if _lamp_revision != ShadowManager.lamp_revision or _lamp_base != base:
+		_cached_lamp = ShadowManager.nearest_lamp(base)
+		_lamp_revision = ShadowManager.lamp_revision
+		_lamp_base = base
+	return _cached_lamp

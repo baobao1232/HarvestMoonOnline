@@ -33,7 +33,7 @@ position = Vector2(1135, 752)
 position = Vector2(1203, 535)
 script = ExtResource("3_1dao2")
 target_map = "res://scn/Maps/forest.tscn"
-target_spawn = "SpawnForest1"
+target_spawn = "HotSpring_exit"
 metadata/_edit_lock_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ToForest1" unique_id=364903187]
@@ -43,7 +43,7 @@ shape = SubResource("RectangleShape2D_au6ne")
 position = Vector2(1201, 744)
 script = ExtResource("3_1dao2")
 target_map = "res://scn/Maps/forest.tscn"
-target_spawn = "SpawnForest2"
+target_spawn = "LakeMine_exit"
 metadata/_edit_lock_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ToForest2" unique_id=1945117146]

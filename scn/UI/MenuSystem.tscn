@@ -60,6 +60,7 @@ icon_alignment = 1
 expand_icon = true
 
 [node name="icon" type="TextureRect" parent="BG/GridContainer/BtnInventory" unique_id=1473952618]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -77,6 +78,7 @@ icon_alignment = 1
 expand_icon = true
 
 [node name="icon" type="TextureRect" parent="BG/GridContainer/BtnQuest" unique_id=1335009595]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -93,6 +95,7 @@ icon_alignment = 2
 expand_icon = true
 
 [node name="icon" type="TextureRect" parent="BG/GridContainer/BtnCrops" unique_id=856501940]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -101,14 +104,16 @@ grow_horizontal = 2
 grow_vertical = 2
 texture = SubResource("CompressedTexture2D_l7dyo")
 
-[node name="BtnHome" type="Button" parent="BG/GridContainer" unique_id=63042550]
+[node name="BtnProfile" type="Button" parent="BG/GridContainer" unique_id=63042550]
+tooltip_text = "Hồ sơ nhân vật"
 custom_minimum_size = Vector2(100, 100)
 layout_mode = 2
 flat = true
 icon_alignment = 1
 expand_icon = true
 
-[node name="icon" type="TextureRect" parent="BG/GridContainer/BtnHome" unique_id=1770180875]
+[node name="icon" type="TextureRect" parent="BG/GridContainer/BtnProfile" unique_id=1770180875]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -125,6 +130,7 @@ icon_alignment = 1
 expand_icon = true
 
 [node name="icon" type="TextureRect" parent="BG/GridContainer/BtnShop" unique_id=1872086173]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -141,6 +147,7 @@ icon_alignment = 1
 expand_icon = true
 
 [node name="icon" type="TextureRect" parent="BG/GridContainer/BtnSetting" unique_id=1920642254]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

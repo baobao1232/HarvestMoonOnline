@@ -57,7 +57,10 @@ func _ready():
 # ===============================
 func _setup_camera_limit():
 
-	var map = get_tree().current_scene.get_node_or_null("Map")
+	var current_scene := get_tree().current_scene
+	if current_scene == null:
+		return
+	var map = current_scene.get_node_or_null("Map")
 	if map == null or map.texture == null:
 		return
 
@@ -82,17 +85,11 @@ func _physics_process(delta):
 
 	_sync_net(delta)
 
-	var is_locked := DialogManager.is_showing
-
-	if is_instance_valid(UIManager):
-		is_locked = is_locked or UIManager.input_mode in [
-			"menu",
-			"inventory",
-			"inventory_action",
-			"hotbar",
-			"hotbar_move",
-			"equip"
-		]
+	var is_locked := DialogManager.is_showing or UIManager.input_mode != "player"
+	if is_locked:
+		velocity = Vector2.ZERO
+		if not is_showing_item:
+			update_animation(Vector2.ZERO)
 
 	# INPUT
 	if dpad == null:
@@ -118,7 +115,6 @@ func _physics_process(delta):
 
 		if is_showing_item:
 			velocity = Vector2.ZERO   # FIX: không trượt tiếp
-			move_and_slide()
 			return
 
 		if item_show:
@@ -128,9 +124,6 @@ func _physics_process(delta):
 	# MOVE
 	# ===============================
 	if is_locked:
-		velocity = Vector2.ZERO
-		move_and_slide()
-		update_animation(Vector2.ZERO)
 		return
 
 	velocity = dir * speed

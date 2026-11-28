@@ -59,4 +59,4 @@ func get_light_info() -> Dictionary:
 	if not light.visible or not light.enabled:
 		return {}
 	var r := 64.0 * light.texture_scale * absf(light.global_scale.x)   # texture 128px → bán kính 64
-	return {"pos": light.global_position, "radius": r}
+	return {"pos": light.global_position, "ground_pos": global_position, "radius": r}

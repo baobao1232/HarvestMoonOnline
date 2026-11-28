@@ -115,7 +115,7 @@ dialog_lines = Array[String](["Cửa hàng thợ mọc", "Mở cửa: 07.00", "�
 portrait = ExtResource("4_jenhh")
 
 [node name="ThoMoc" parent="YSort" unique_id=145201055 instance=ExtResource("5_lpktr")]
-position = Vector2(571, 191)
+position = Vector2(621, 203)
 
 [node name="Tree06" parent="YSort" unique_id=1077203504 instance=ExtResource("4_j8u7v")]
 z_index = 1
@@ -253,7 +253,7 @@ position = Vector2(2, 1)
 position = Vector2(-399, -202)
 script = ExtResource("2_axsn7")
 target_map = "res://scn/Maps/town1.tscn"
-target_spawn = "SpawnForest"
+target_spawn = "Forest_exit"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ToTown1" unique_id=483922818]
 position = Vector2(828.5, -2.5)
@@ -295,10 +295,10 @@ metadata/_edit_lock_ = true
 position = Vector2(165, 21)
 script = ExtResource("2_axsn7")
 target_map = "res://scn/House/Interior/ThoMoc_Int.tscn"
-target_spawn = "SpawnForest"
+target_spawn = "ThoMoc_enter"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ToThoMoc" unique_id=571553466]
-position = Vector2(0, -2.5)
+position = Vector2(50, 10)
 shape = SubResource("RectangleShape2D_lpktr")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1299779136]
