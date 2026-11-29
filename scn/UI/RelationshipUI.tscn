@@ -1,0 +1,329 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/UI/relationship_ui.gd" id="1"]
+[sub_resource type="StyleBoxFlat" id="Wood"]
+bg_color = Color(0.48, 0.25, 0.12, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+[sub_resource type="StyleBoxFlat" id="Paper"]
+bg_color = Color(0.98, 0.88, 0.67, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+[sub_resource type="StyleBoxFlat" id="Card"]
+bg_color = Color(0.94, 0.8, 0.53, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+[sub_resource type="StyleBoxFlat" id="Button"]
+bg_color = Color(0.81, 0.54, 0.28, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+
+[node name="RelationshipUI" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture_filter = 1
+script = ExtResource("1")
+[node name="Board" type="Control" parent="."]
+offset_left = -450.0
+offset_top = -285.0
+offset_right = 450.0
+offset_bottom = 285.0
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+[node name="DefaultBoard" type="Panel" parent="Board"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 900.0
+offset_bottom = 570.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Wood")
+[node name="DefaultPaper" type="Panel" parent="Board"]
+offset_left = 13.0
+offset_top = 54.0
+offset_right = 887.0
+offset_bottom = 556.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Paper")
+[node name="BoardArt" type="TextureRect" parent="Board"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 900.0
+offset_bottom = 570.0
+mouse_filter = 2
+expand_mode = 1
+[node name="DefaultTitle" type="Panel" parent="Board"]
+offset_left = 321.0
+offset_top = 6.0
+offset_right = 579.0
+offset_bottom = 52.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="TitleArt" type="TextureRect" parent="Board"]
+offset_left = 321.0
+offset_top = 6.0
+offset_right = 579.0
+offset_bottom = 52.0
+mouse_filter = 2
+expand_mode = 1
+[node name="Title" type="Label" parent="Board"]
+offset_left = 321.0
+offset_top = 8.0
+offset_right = 579.0
+offset_bottom = 52.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 29
+horizontal_alignment = 1
+text = "Quan hệ"
+[node name="Close" type="Button" parent="Board"]
+offset_left = 833.0
+offset_top = 12.0
+offset_right = 881.0
+offset_bottom = 47.0
+theme_override_styles/normal = SubResource("Button")
+theme_override_styles/pressed = SubResource("Card")
+theme_override_colors/font_pressed_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 18
+text = "X"
+[node name="DefaultFilter" type="Panel" parent="Board"]
+offset_left = 24.0
+offset_top = 68.0
+offset_right = 181.0
+offset_bottom = 540.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Paper")
+[node name="FilterArt" type="TextureRect" parent="Board"]
+offset_left = 24.0
+offset_top = 68.0
+offset_right = 181.0
+offset_bottom = 540.0
+mouse_filter = 2
+expand_mode = 1
+[node name="DefaultList" type="Panel" parent="Board"]
+offset_left = 190.0
+offset_top = 68.0
+offset_right = 454.0
+offset_bottom = 540.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Paper")
+[node name="ListArt" type="TextureRect" parent="Board"]
+offset_left = 190.0
+offset_top = 68.0
+offset_right = 454.0
+offset_bottom = 540.0
+mouse_filter = 2
+expand_mode = 1
+[node name="DefaultDetail" type="Panel" parent="Board"]
+offset_left = 464.0
+offset_top = 68.0
+offset_right = 876.0
+offset_bottom = 540.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Paper")
+[node name="DetailArt" type="TextureRect" parent="Board"]
+offset_left = 464.0
+offset_top = 68.0
+offset_right = 876.0
+offset_bottom = 540.0
+mouse_filter = 2
+expand_mode = 1
+[node name="All" type="Button" parent="Board"]
+offset_left = 33.0
+offset_top = 84.0
+offset_right = 172.0
+offset_bottom = 132.0
+theme_override_styles/normal = SubResource("Button")
+theme_override_styles/pressed = SubResource("Card")
+theme_override_colors/font_pressed_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 18
+text = "Tất cả"
+toggle_mode = true
+[node name="NPC" type="Button" parent="Board"]
+offset_left = 33.0
+offset_top = 144.0
+offset_right = 172.0
+offset_bottom = 192.0
+theme_override_styles/normal = SubResource("Button")
+theme_override_styles/pressed = SubResource("Card")
+theme_override_colors/font_pressed_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 18
+text = "NPC"
+toggle_mode = true
+[node name="Friends" type="Button" parent="Board"]
+offset_left = 33.0
+offset_top = 204.0
+offset_right = 172.0
+offset_bottom = 252.0
+theme_override_styles/normal = SubResource("Button")
+theme_override_styles/pressed = SubResource("Card")
+theme_override_colors/font_pressed_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 18
+text = "Bạn bè"
+toggle_mode = true
+[node name="Following" type="Button" parent="Board"]
+offset_left = 33.0
+offset_top = 264.0
+offset_right = 172.0
+offset_bottom = 312.0
+theme_override_styles/normal = SubResource("Button")
+theme_override_styles/pressed = SubResource("Card")
+theme_override_colors/font_pressed_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 18
+text = "Đang theo dõi"
+toggle_mode = true
+[node name="PeopleScroll" type="ScrollContainer" parent="Board"]
+offset_left = 202.0
+offset_top = 82.0
+offset_right = 442.0
+offset_bottom = 527.0
+horizontal_scroll_mode = 0
+[node name="People" type="VBoxContainer" parent="Board/PeopleScroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+[node name="EmptyList" type="Label" parent="Board"]
+offset_left = 202.0
+offset_top = 92.0
+offset_right = 442.0
+offset_bottom = 136.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 1
+text = ""
+[node name="PortraitFrame" type="Panel" parent="Board"]
+offset_left = 479.0
+offset_top = 84.0
+offset_right = 579.0
+offset_bottom = 187.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="PortraitBackground" type="TextureRect" parent="Board"]
+offset_left = 479.0
+offset_top = 84.0
+offset_right = 579.0
+offset_bottom = 187.0
+mouse_filter = 2
+expand_mode = 1
+[node name="Portrait" type="TextureRect" parent="Board"]
+offset_left = 486.0
+offset_top = 90.0
+offset_right = 572.0
+offset_bottom = 181.0
+mouse_filter = 2
+stretch_mode = 5
+[node name="DefaultName" type="Panel" parent="Board"]
+offset_left = 590.0
+offset_top = 84.0
+offset_right = 861.0
+offset_bottom = 123.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="NameArt" type="TextureRect" parent="Board"]
+offset_left = 590.0
+offset_top = 84.0
+offset_right = 861.0
+offset_bottom = 123.0
+mouse_filter = 2
+expand_mode = 1
+[node name="PersonName" type="Label" parent="Board"]
+offset_left = 597.0
+offset_top = 86.0
+offset_right = 855.0
+offset_bottom = 123.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+text = ""
+text_overrun_behavior = 3
+[node name="Relationship" type="Label" parent="Board"]
+offset_left = 593.0
+offset_top = 126.0
+offset_right = 856.0
+offset_bottom = 156.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 0
+text = ""
+[node name="HeartMeter" type="ProgressBar" parent="Board"]
+offset_left = 594.0
+offset_top = 159.0
+offset_right = 857.0
+offset_bottom = 181.0
+show_percentage = false
+mouse_filter = 2
+[node name="BioFrame" type="Panel" parent="Board"]
+offset_left = 479.0
+offset_top = 202.0
+offset_right = 861.0
+offset_bottom = 363.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="BioArt" type="TextureRect" parent="Board"]
+offset_left = 479.0
+offset_top = 202.0
+offset_right = 861.0
+offset_bottom = 363.0
+mouse_filter = 2
+expand_mode = 1
+[node name="BioScroll" type="ScrollContainer" parent="Board"]
+offset_left = 489.0
+offset_top = 208.0
+offset_right = 850.0
+offset_bottom = 354.0
+horizontal_scroll_mode = 0
+[node name="Rows" type="VBoxContainer" parent="Board/BioScroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+[node name="EventsFrame" type="Panel" parent="Board"]
+offset_left = 479.0
+offset_top = 378.0
+offset_right = 861.0
+offset_bottom = 525.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="EventsArt" type="TextureRect" parent="Board"]
+offset_left = 479.0
+offset_top = 378.0
+offset_right = 861.0
+offset_bottom = 525.0
+mouse_filter = 2
+expand_mode = 1
+[node name="EventsTitle" type="Label" parent="Board"]
+offset_left = 490.0
+offset_top = 379.0
+offset_right = 850.0
+offset_bottom = 407.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+text = "Sự kiện quan hệ"
+[node name="EventsScroll" type="ScrollContainer" parent="Board"]
+offset_left = 489.0
+offset_top = 410.0
+offset_right = 850.0
+offset_bottom = 515.0
+horizontal_scroll_mode = 0
+[node name="Rows" type="VBoxContainer" parent="Board/EventsScroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 6

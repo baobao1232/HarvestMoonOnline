@@ -7,6 +7,8 @@ extends Node
 signal remote_joined(id, data)          # data: name, map, pos, has_pos, anim
 signal remote_state(id, pos, anim, ts, item)
 signal remote_left(id)
+signal remote_equipment(id, gear)
+var _visible_equipment := {}
 signal npc_snapshot_received(path, states)
 signal connection_lost
 signal connection_ready
@@ -175,6 +177,7 @@ func _valid_map(map: String) -> bool:
 
 
 func _leave_room(id: int):
+	_cancel_peer_trade(id)
 	if not players.has(id):
 		return
 	var room: String = players[id].room
@@ -218,7 +221,7 @@ func _public_state(player: Dictionary) -> Dictionary:
 	return {
 		"name": player.name, "map": player.map, "revision": player.revision,
 		"pos": player.pos, "has_pos": player.has_pos, "anim": player.anim,
-		"item": player.item, "ts": player.ts
+		"item": player.item, "ts": player.ts, "gear": player.get("gear", {})
 	}
 
 
@@ -280,6 +283,7 @@ func cl_registered(revision: int):
 	online = true
 	if revision != _map_revision:
 		srv_map.rpc_id(1, my_map, _map_revision)
+	srv_equipment.rpc_id(1, _visible_equipment)
 	connection_ready.emit()
 
 
@@ -337,6 +341,7 @@ func cl_left(id: int, revision: int):
 
 
 func leave():
+	_visible_equipment = {}
 	if is_server:
 		return
 	_reset_connection()
@@ -466,3 +471,232 @@ func srv_npc_talk(revision: int, npc_id: String, nonce: int, action: String):
 func cl_npc_talk(revision: int, nonce: int, result: int):
 	if online and revision == _map_revision:
 		npc_talk_result.emit(nonce, result)
+
+signal trade_message(kind, data)
+const TRADE_RANGE := 40.0
+var _trades := {}
+var _trade_for_peer := {}
+
+
+func nearby_trade_peer(position: Vector2) -> int:
+	if not online:
+		return 0
+	var best := TRADE_RANGE
+	var result := 0
+	for peer in Client.other_players:
+		var target = Client.other_players[peer]
+		if is_instance_valid(target):
+			var distance: float = position.distance_to(target.global_position)
+			if distance < best:
+				best = distance
+				result = peer
+	return result
+
+
+func send_trade(action: String, args := {}):
+	if online:
+		srv_trade.rpc_id(1, action, args)
+
+
+func _trade_near(a: int, b: int) -> bool:
+	if a == b or not players.has(a) or not players.has(b):
+		return false
+	var left: Dictionary = players[a]
+	var right: Dictionary = players[b]
+	return left.room == right.room and left.has_pos and right.has_pos and left.pos.distance_to(right.pos) <= TRADE_RANGE
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_trade(action: String, args: Dictionary):
+	if not is_server:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	if not players.has(peer):
+		return
+	var trade: Dictionary = _trades.get(_trade_for_peer.get(peer, ""), {})
+	if action == "invite":
+		var target := int(args.get("peer", 0))
+		if not trade.is_empty() or _trade_for_peer.has(target) or not _trade_near(peer, target):
+			cl_trade.rpc_id(peer, "error", {"message": "Người chơi đang bận hoặc đã đi xa."})
+			return
+		var id := Crypto.new().generate_random_bytes(16).hex_encode()
+		trade = {"id": id, "a": peer, "b": target, "offers": {peer: {}, target: {}}, "confirmed": {peer: false, target: false}, "stage": "invite", "revision": 0}
+		_trades[id] = trade
+		_trade_for_peer[peer] = id
+		_trade_for_peer[target] = id
+		cl_trade.rpc_id(peer, "waiting", {"id": id, "name": players[target].name})
+		cl_trade.rpc_id(target, "invite", {"id": id, "name": players[peer].name})
+		get_tree().create_timer(25.0).timeout.connect(func():
+			if _trades.has(id) and _trades[id].stage == "invite":
+				_end_trade(_trades[id], "Lời mời đã hết hạn.")
+		)
+		return
+	if trade.is_empty() or args.get("id") != trade.id or trade.stage == "commit":
+		return
+	if action == "cancel" or not _trade_near(trade.a, trade.b):
+		_end_trade(trade, "Giao dịch đã hủy.")
+		return
+	if trade.stage == "invite":
+		if action == "accept" and peer == trade.b:
+			trade.stage = "active"
+			_publish_trade(trade)
+			get_tree().create_timer(180.0).timeout.connect(func():
+				if _trades.has(trade.id) and trade.stage == "active":
+					_end_trade(trade, "Giao dịch đã hết thời gian.")
+			)
+		return
+	if action == "offer":
+		var index := int(args.get("slot", -1))
+		var amount := int(args.get("amount", -1))
+		var item := str(args.get("item", ""))
+		if index < 0 or index >= PlayerData.MAX_SLOT or amount < 0 or amount > 99999 or item.length() > 80:
+			return
+		var offer: Dictionary = trade.offers[peer]
+		var cell := int(args.get("cell", -1))
+		if cell < 0 or cell >= 10:
+			return
+		if amount > 0:
+			for source in offer:
+				if source != str(index) and offer[source].cell == cell:
+					offer.erase(source)
+					break
+		if amount == 0:
+			offer.erase(str(index))
+		elif offer.size() < 10 or offer.has(str(index)):
+			offer[str(index)] = {"id": item, "amount": amount, "cell": cell}
+		else:
+			cl_trade.rpc_id(peer, "error", {"message": "Mỗi bên đặt tối đa 10 ô."})
+			return
+		trade.revision += 1
+		trade.confirmed[trade.a] = false
+		trade.confirmed[trade.b] = false
+		_publish_trade(trade)
+	elif action == "confirm" and int(args.get("revision", -1)) == trade.revision:
+		if trade.offers[trade.a].is_empty() and trade.offers[trade.b].is_empty():
+			cl_trade.rpc_id(peer, "error", {"message": "Hãy đặt ít nhất một vật phẩm."})
+			return
+		trade.confirmed[peer] = true
+		if trade.confirmed[trade.a] and trade.confirmed[trade.b]:
+			trade.stage = "commit"
+			_publish_trade(trade)
+			_commit_trade(trade)
+		else:
+			_publish_trade(trade)
+
+
+func _publish_trade(trade: Dictionary):
+	for peer in [trade.a, trade.b]:
+		var other: int = trade.b if peer == trade.a else trade.a
+		cl_trade.rpc_id(peer, "active", {
+			"id": trade.id, "name": players[other].name, "peer": other, "revision": trade.revision,
+			"mine": trade.offers[peer], "theirs": trade.offers[other],
+			"my_ready": trade.confirmed[peer], "their_ready": trade.confirmed[other],
+			"committing": trade.stage == "commit"
+		})
+
+
+func _commit_trade(trade: Dictionary):
+	var payload := JSON.stringify({
+		"id": trade.id, "time": int(Time.get_unix_time_from_system()),
+		"a": players[trade.a].character_id, "b": players[trade.b].character_id,
+		"offer_a": trade.offers[trade.a], "offer_b": trade.offers[trade.b]
+	})
+	var signature := Crypto.new().hmac_digest(HashingContext.HASH_SHA256, _auth_secret, ("hvm-trade:" + payload).to_utf8_buffer()).hex_encode()
+	_send_trade_commit(trade, {"payload": payload, "signature": signature}, 0)
+
+
+func _send_trade_commit(trade: Dictionary, body: Dictionary, attempt: int):
+	Server._post("trade_commit.php", body, func(response):
+		if response.get("ok", false):
+			_end_trade(trade, "Giao dịch thành công.", true)
+		elif not response.get("final", false) and attempt < 2:
+			get_tree().create_timer(1.0).timeout.connect(_send_trade_commit.bind(trade, body, attempt + 1))
+		else:
+			_end_trade(trade, response.get("msg", "Không xác nhận được kết quả. Túi đồ sẽ được tải lại."), false, true)
+	)
+
+
+func _cancel_peer_trade(peer: int):
+	var trade: Dictionary = _trades.get(_trade_for_peer.get(peer, ""), {})
+	if not trade.is_empty() and trade.stage != "commit":
+		_end_trade(trade, "Người chơi đã rời khu vực.")
+
+
+func _end_trade(trade: Dictionary, message: String, success := false, refresh := false):
+	_trades.erase(trade.id)
+	for peer in [trade.a, trade.b]:
+		_trade_for_peer.erase(peer)
+		if peer in multiplayer.get_peers():
+			cl_trade.rpc_id(peer, "end", {"id": trade.id, "message": message, "refresh": success or refresh})
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_trade(kind: String, data: Dictionary):
+	if kind == "invite" and UIManager.input_mode != "trade":
+		if UIManager.input_mode != "player" or DialogManager.is_showing or Client.changing_map:
+			send_trade("cancel", {"id": data.id})
+			return
+		UIManager.open(load("res://scn/UI/PlayerTrade.tscn"), null, "trade")
+	if kind == "end" and data.get("refresh", false):
+		Server.api("inventory_sync")
+	trade_message.emit(kind, data)
+
+func set_visible_equipment(gear: Dictionary):
+	if gear == _visible_equipment:
+		return
+	_visible_equipment = gear
+	if online:
+		srv_equipment.rpc_id(1, gear)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_equipment(gear: Dictionary):
+	var id := multiplayer.get_remote_sender_id()
+	if not is_server or not players.has(id) or gear.size() > 5:
+		return
+	var clean := {}
+	for key in preload("res://scripts/Players/equipment_visual.gd").LAYER_NODES:
+		var value = gear.get(key, "")
+		if value is String and value.length() <= 80 and not value.is_empty():
+			var item: ItemData = ItemDb.items.get(value)
+			if item != null and item.has_layer() and item.equip_slot == preload("res://scripts/Players/equipment_visual.gd").SLOT_TYPES[key]:
+				clean[key] = value
+	var player: Dictionary = players[id]
+	if player.get("gear", {}) == clean:
+		return
+	player.gear = clean
+	for peer in _rooms.get(player.room, {}):
+		if peer != id:
+			cl_equipment.rpc_id(peer, id, player.revision, players[peer].revision, clean)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_equipment(id: int, sender_revision: int, revision: int, gear: Dictionary):
+	if revision == _map_revision and _visible_peers.get(id, -1) == sender_revision:
+		remote_equipment.emit(id, gear)
+
+
+signal jeff_shop_permit(request_id, permit)
+
+func ask_jeff_shop(request_id: int):
+	if online:
+		srv_jeff_shop.rpc_id(1, request_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_jeff_shop(request_id: int):
+	if not is_server:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var player: Dictionary = players.get(peer, {})
+	var permit := {}
+	if not player.is_empty() and NpcManager.can_use_jeff_shop(peer, player):
+		var body := "%s:%d" % [player.character_id, int(Time.get_unix_time_from_system())]
+		var signature := Crypto.new().hmac_digest(HashingContext.HASH_SHA256, _auth_secret, ("hvm-jeff-shop:" + body).to_utf8_buffer()).hex_encode()
+		permit = {"shop_body": body, "shop_signature": signature}
+	cl_jeff_shop.rpc_id(peer, request_id, permit)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_jeff_shop(request_id: int, permit: Dictionary):
+	jeff_shop_permit.emit(request_id, permit)

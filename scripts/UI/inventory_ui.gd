@@ -1,12 +1,30 @@
 extends Control
 
-@onready var grid = $SlotsGrid
+@onready var grid = $TextureRect/SlotsGrid
 @onready var selector = $TextureRect/Selector
-@onready var name_label = $ItemNameLabel
 @onready var info_panel = $TextureRect/Information
 @onready var info_name = $TextureRect/Information/ItemNameLabel
 @onready var info_desc = $TextureRect/Information/ItemDesLabel
 @onready var info_stack = $TextureRect/Information/ItemStackBG/ItemStack
+
+const FILTERS := ["All", "Tools", "Materials", "Crops", "Gear"]
+const EQUIP_KEYS := {
+	ItemData.EquipSlot.HELMET: "helmet", ItemData.EquipSlot.ARMOR: "armor",
+	ItemData.EquipSlot.PANTS: "pants", ItemData.EquipSlot.BOOTS: "boots",
+	ItemData.EquipSlot.GLOVES: "gloves",
+}
+
+@export var slot_art: Texture2D
+@onready var board := $TextureRect
+var _filter := "All"
+var _focused: Control
+var _gear_controls := {}
+var _display_slots := {}
+var _picker_direction := Vector2.ZERO
+var _shown_slots: Array[int] = []
+var _picker_key := ""
+var _picker_items: Array[String] = []
+var _preview_sources: Array[Texture2D] = []
 
 # ===== STATE =====
 var mode := "select"
@@ -24,8 +42,6 @@ var hold_time := 0.0
 var is_holding := false
 
 var slots := []
-var slot_base_pos := {}
-var last_slot = null
 var ignore_input := false
 var action_menu = null
 var action_move_delay := 0.18
@@ -54,88 +70,230 @@ func get_slot(index):
 # READY
 # ===============================
 func _ready():
-
-	scale = Vector2.ONE
-	Dbg.p("INVENTORY SCALE:", scale)
-	Dbg.p("PARENT:", get_parent())
-	await get_tree().process_frame
-	await get_tree().process_frame
-
-	mode = "select"
-	action_index = 0
-	ignore_input = false
-
-	# 🔥 KHÔNG dùng menu cũ nữa
-	action_menu = null
-
-	setup_slots()
-	refresh()
-# ===============================
-# SETUP
-# ===============================
-func setup_slots():
-
 	slots = grid.get_children()
-	slot_base_pos.clear()
+	for i in slots.size():
+		slots[i].gui_input.connect(_on_slot_input.bind(i))
+		for child in slots[i].find_children("*", "Control", true, false):
+			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if slot_art != null:
+			var background := slots[i].get_node("BG") as TextureRect
+			background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			background.texture = slot_art
 
-	for s in slots:
-		slot_base_pos[s] = s.position
-
-	last_slot = null
-	selected_index = 0
-
+	for key in FILTERS:
+		board.get_node(key).pressed.connect(_set_filter.bind(key))
+	for key in ["Use", "Drop", "Hotbar"]:
+		var duplicate := board.get_node_or_null(key) as Control
+		if duplicate != null:
+			duplicate.hide()
+	board.get_node("Close").pressed.connect(close_inventory)
+	for key in EQUIP_KEYS.values() + ["accessory", "accessory2"]:
+		var button := board.get_node_or_null(key) as Button
+		if button != null:
+			_gear_controls[button] = key
+			button.pressed.connect(_open_gear_picker.bind(key))
+		else:
+			var plate := board.get_node(key + "Plate") as Control
+			_gear_controls[plate] = key
+			plate.mouse_filter = Control.MOUSE_FILTER_STOP
+			plate.gui_input.connect(_on_gear_input.bind(key))
+	for key in ["Held"]:
+		var plate := board.get_node(key + "Plate") as Control
+		_display_slots[plate] = key
+		plate.mouse_filter = Control.MOUSE_FILTER_STOP
+		plate.gui_input.connect(_on_display_input.bind(plate))
+	board.get_node("GearPicker").id_pressed.connect(_pick_gear)
+	_set_filter("All")
+	_focused = slots[0] if not slots.is_empty() else _focused
 	update_selector()
 
-	if InventoryManager.slots.size() > 0:
-		show_info(get_slot(selected_index))
 
+func _matches(item: ItemData) -> bool:
+	match _filter:
+		"Tools": return item.is_tool()
+		"Materials": return item.type == ItemData.ItemType.MATERIAL
+		"Crops": return item.type in [ItemData.ItemType.SEED, ItemData.ItemType.CONSUMABLE]
+		"Gear": return item.is_equipment()
+	return true
+
+
+func _set_filter(key: String):
+	if mode != "select":
+		(board.get_node(key) as Button).set_pressed_no_signal(key == _filter)
+		return
+	_filter = key
+	_focused = board.get_node(key)
+	for filter in FILTERS:
+		(board.get_node(filter) as Button).set_pressed_no_signal(filter == key)
 	refresh()
 
 
-# ===============================
-# REFRESH UI
-# ===============================
 func refresh():
-
-	for i in range(slots.size()):
-
-		var ui_slot = slots[i]
+	_shown_slots.clear()
+	for i in slots.size():
 		var data = get_slot(i)
+		var item: ItemData = data.item if data != null else null
+		var shown := _filter == "All" or (item != null and _matches(item))
+		slots[i].visible = shown
+		slots[i].set_item(item, data.amount if data != null else 0)
+		if shown:
+			_shown_slots.append(i)
+	if not _shown_slots.has(selected_index):
+		selected_index = _shown_slots[0] if not _shown_slots.is_empty() else 0
+	if mode == "action" and get_slot(last_slot_index) == null:
+		mode = "select"
+		hide_action_menu()
+	_refresh_gear()
+	update_selector()
+	if not grid.sort_children.is_connected(_position_selector):
+		grid.sort_children.connect(_position_selector, CONNECT_ONE_SHOT)
+	grid.queue_sort()
 
-		if ui_slot.has_method("set_item"):
-			if data != null:
-				ui_slot.set_item(data["item"], data["amount"])
-			else:
-				ui_slot.set_item(null, 0)
-		if mode == "action" and get_slot(last_slot_index) == null:
-			mode = "select"
-			hide_action_menu() 
-			#menu tự đống khi ô hết đồ
 
-
-# ===============================
-# UPDATE SELECTOR
-# ===============================
 func update_selector():
+	if _focused == null or (slots.has(_focused) and not _shown_slots.has(slots.find(_focused))):
+		_focused = slots[selected_index] if _shown_slots.has(selected_index) else board.get_node(_filter)
+	selector.visible = _focused != null
+	var data = get_slot(selected_index) if _shown_slots.has(selected_index) else null
+	if _gear_controls.has(_focused):
+		var equipped := EquipData.get_item(_gear_controls[_focused])
+		data = {"item": equipped, "amount": 1} if equipped != null else null
+	elif _display_slots.has(_focused):
+		data = _held_slot()
+	show_info(data)
+	_position_selector.call_deferred()
 
-	if slots.is_empty():
+
+func _position_selector():
+	if not is_instance_valid(_focused):
 		return
+	var rect := _focused.get_global_rect()
+	selector.size = rect.size + Vector2(4, 4)
+	selector.global_position = rect.position - Vector2(2, 2)
 
-	selected_index = clamp(selected_index, 0, slots.size() - 1)
 
-	var slot = slots[selected_index]
+func _on_slot_input(event: InputEvent, index: int):
+	if mode != "select" or UIManager.input_mode != "inventory":
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		selected_index = index
+		_focused = slots[index]
+		update_selector()
+		accept_event()
 
-	if last_slot != null:
-		last_slot.position = slot_base_pos[last_slot]
 
-	slot.position = slot_base_pos[slot] - Vector2(0, 6)
-	last_slot = slot
+func _use_slot(index: int):
+	var data = get_slot(index)
+	if data == null:
+		return
+	var item: ItemData = data.item
+	if item.is_equipment() and EQUIP_KEYS.has(item.equip_slot):
+		_equip(EQUIP_KEYS[item.equip_slot], item.id)
+	elif item.is_equipment() and item.equip_slot == ItemData.EquipSlot.ACCESSORY:
+		_equip("accessory" if EquipData.get_id("accessory").is_empty() else "accessory2", item.id)
+	else:
+		ItemUseManager.use_item(SceneManager.player, item)
 
-	var padding := 2
-	selector.size = slot.size + Vector2(padding * 2, padding * 2)
-	selector.global_position = slot.global_position - Vector2(padding, padding)
 
-	show_info(get_slot(selected_index))
+func _refresh_gear():
+	var attack := 0
+	var defense := 0
+	for key in EQUIP_KEYS.values() + ["accessory", "accessory2"]:
+		var item := EquipData.get_item(key)
+		board.find_child(key + "Icon", true, false).texture = item.icon if item != null else null
+		if item != null:
+			attack += item.atk
+			defense += item.def
+	var held = _held_slot()
+	board.find_child("HeldIcon", true, false).texture = held.item.icon if held != null else null
+	board.get_node("GearStats").text = "Tấn công: +%d\nPhòng thủ: +%d" % [attack, defense]
+	_refresh_preview()
+
+
+func _held_slot():
+	var hud = UIManager.hud
+	var data = SaveManager.player
+	if is_instance_valid(hud) and data != null and hud.hotbar_index < data.hotbar.size():
+		return data.hotbar[hud.hotbar_index]
+	return null
+
+
+func _on_display_input(event: InputEvent, plate: Control):
+	if mode == "select" and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_focused = plate
+		update_selector()
+
+
+func _refresh_preview():
+	var player = SceneManager.player
+	if not is_instance_valid(player):
+		return
+	var sources: Array[Texture2D] = []
+	for node_name in ["AnimatedSprite2D", "layer_giay", "layer_quan", "layer_ao", "layer_gangtay", "layer_non"]:
+		var sprite := player.get_node_or_null(node_name) as AnimatedSprite2D
+		if sprite != null and sprite.sprite_frames != null and sprite.sprite_frames.has_animation("idle_down") and sprite.sprite_frames.get_frame_count("idle_down") > 0:
+			sources.append(sprite.sprite_frames.get_frame_texture("idle_down", 0))
+	if sources.is_empty() or sources[0] == null or sources == _preview_sources:
+		return
+	_preview_sources = sources
+	var preview := sources[0].get_image()
+	if preview == null or preview.is_empty():
+		return
+	preview = preview.duplicate()
+	preview.convert(Image.FORMAT_RGBA8)
+	for i in range(1, sources.size()):
+		var layer := sources[i].get_image() if sources[i] != null else null
+		if layer != null and layer.get_size() == preview.get_size():
+			layer = layer.duplicate()
+			layer.convert(Image.FORMAT_RGBA8)
+			preview.blend_rect(layer, Rect2i(Vector2i.ZERO, layer.get_size()), Vector2i.ZERO)
+	var bounds := preview.get_used_rect()
+	if bounds.has_area():
+		board.get_node("CharacterPreview").texture = ImageTexture.create_from_image(preview.get_region(bounds))
+
+
+func _on_gear_input(event: InputEvent, key: String):
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_open_gear_picker(key)
+
+
+func _open_gear_picker(key: String):
+	if mode != "select":
+		return
+	_picker_key = key
+	var equip_slot := EQUIP_KEYS.find_key(key) as int if EQUIP_KEYS.values().has(key) else ItemData.EquipSlot.ACCESSORY
+	_picker_items = [""]
+	var picker := board.get_node("GearPicker") as PopupMenu
+	picker.clear()
+	picker.add_item("Tháo trang bị", 0)
+	picker.set_item_disabled(0, EquipData.get_id(_picker_key).is_empty())
+	for data in InventoryManager.slots:
+		if data == null or data.amount <= 0:
+			continue
+		var item: ItemData = data.item
+		if item != null and item.is_equipment() and item.equip_slot == equip_slot and not _picker_items.has(item.id):
+			picker.add_item(item.name, _picker_items.size())
+			_picker_items.append(item.id)
+	if _picker_items.size() == 1 and EquipData.get_id(_picker_key).is_empty():
+		picker.add_item("Không có đồ phù hợp")
+		picker.set_item_disabled(1, true)
+	picker.popup_centered()
+
+
+func _pick_gear(index: int):
+	if index >= 0 and index < _picker_items.size():
+		_equip(_picker_key, _picker_items[index])
+
+
+func _equip(key: String, item_id: String):
+	Server.api("equip_item", {"key": key, "item": item_id}, func(result):
+		if not is_inside_tree():
+			return
+		if result.get("ok", false):
+			refresh()
+		else:
+			info_desc.text = result.get("msg", "Không thể đổi trang bị.")
+	)
 
 
 # ===============================
@@ -165,6 +323,7 @@ func show_action_menu():
 	var start_pos = slot_rect.position
 
 	var menu_size = action_menu.size
+	action_menu.z_index = 10
 	var screen_size = get_viewport_rect().size
 
 	var pos_x = slot_rect.position.x + slot_rect.size.x + 8
@@ -172,7 +331,7 @@ func show_action_menu():
 	if pos_x + menu_size.x > screen_size.x:
 		pos_x = slot_rect.position.x - menu_size.x - 8
 
-	var pos_y = slot_rect.position.y + slot_rect.size.y / 2 - menu_size.y / 2
+	var pos_y = clampf(slot_rect.get_center().y - menu_size.y / 2, 0.0, maxf(screen_size.y - menu_size.y, 0.0))
 
 	var final_pos = Vector2(pos_x, pos_y)
 
@@ -267,9 +426,21 @@ func handle_action():
 
 		# ===== SELECT → MỞ MENU =====
 		if mode == "select":
+			if _focused == board.get_node("Close"):
+				close_inventory()
+				return
+			if _gear_controls.has(_focused):
+				_open_gear_picker(_gear_controls[_focused])
+				return
+			if _display_slots.has(_focused):
+				return
+			for key in FILTERS:
+				if _focused == board.get_node(key):
+					_set_filter(key)
+					return
 
 			var data = get_slot(selected_index)
-			if data == null:
+			if data == null or not _shown_slots.has(selected_index):
 				return
 
 			mode = "action"
@@ -290,7 +461,7 @@ func handle_action():
 
 				0:
 					Dbg.p("👉 USE ITEM")
-					ItemUseManager.use_item(SceneManager.player, data["item"])
+					_use_slot(last_slot_index)
 
 				1:
 					Dbg.p("👉 DROP ITEM")
@@ -377,39 +548,47 @@ func move_input(dir: Vector2):
 
 
 func move_grid(dir: Vector2):
-
-	@warning_ignore("shadowed_global_identifier")
-	var max = slots.size()
-
-	@warning_ignore("integer_division")
-	var row = int(selected_index / columns)
-	var col = int(selected_index % columns)
-
-	if dir.x > 0:
-		col += 1
-	elif dir.x < 0:
-		col -= 1
-	elif dir.y > 0:
-		row += 1
-	elif dir.y < 0:
-		row -= 1
-
-	if col < 0:
-		col = columns - 1
-		row -= 1
-	elif col >= columns:
-		col = 0
-		row += 1
-
-	if row < 0:
+	if _focused == null or dir == Vector2.ZERO:
 		return
+	var axis := Vector2(signf(dir.x), 0) if absf(dir.x) >= absf(dir.y) else Vector2(0, signf(dir.y))
+	var origin := _focused.get_global_rect().get_center()
+	var candidates: Array[Control] = []
+	for key in FILTERS:
+		candidates.append(board.get_node(key))
+	for slot_index in _shown_slots:
+		candidates.append(slots[slot_index])
+	for gear in _gear_controls:
+		candidates.append(gear)
+	for plate in _display_slots:
+		candidates.append(plate)
+	candidates.append(board.get_node("Close"))
 
-	var new_index = row * columns + col
-	if new_index >= max:
-		return
+	# Going up from the first bag row always enters the filter row.
+	var slot_position := _shown_slots.find(slots.find(_focused))
+	if axis == Vector2.UP and slot_position >= 0 and slot_position < grid.columns:
+		candidates.resize(FILTERS.size())
 
-	selected_index = new_index
-	update_selector()
+	var nearest: Control
+	var best := INF
+	for candidate in candidates:
+		if candidate == _focused or not candidate.is_visible_in_tree():
+			continue
+		var offset := candidate.get_global_rect().get_center() - origin
+		var forward := offset.dot(axis)
+		if forward <= 1.0:
+			continue
+		var side := absf(offset.cross(axis))
+		var score := forward + side * 3.0
+		if score < best:
+			best = score
+			nearest = candidate
+	if nearest != null:
+		_focused = nearest
+		var item_index := slots.find(nearest)
+		if item_index >= 0:
+			selected_index = item_index
+		update_selector()
+
 
 var last_action_dir := 0
 var action_input_locked := false
@@ -457,6 +636,7 @@ func move_action(dir: Vector2):
 func show_info(data):
 
 	info_panel.show()
+	info_panel.get_node("Preview").texture = data.item.icon if data != null else null
 
 	if data == null:
 		info_name.text = ""
@@ -471,7 +651,7 @@ func show_info(data):
 	info_desc.text = item.description
 
 	if item.max_stack > 1:
-		info_stack.text = str(amount)
+		info_stack.text = "Số lượng: %d" % amount
 		info_stack.get_parent().show()
 	else:
 		info_stack.get_parent().hide()
@@ -536,6 +716,11 @@ func _process(delta):
 
 	if DialogManager.is_showing:
 		return
+	var picker := board.get_node("GearPicker") as PopupMenu
+	if picker.visible:
+		_handle_gear_picker_input(picker)
+		return
+	_picker_direction = Vector2.ZERO
 
 	if UIManager.input_mode != "inventory" \
 	and UIManager.input_mode != "inventory_action":
@@ -550,3 +735,22 @@ func _process(delta):
 			move_action(dpad.direction)
 	else:
 		handle_dpad(delta)
+
+
+func _handle_gear_picker_input(picker: PopupMenu):
+	if Input.is_action_just_pressed("interactx"):
+		picker.hide()
+		return
+	var dpad = get_tree().get_first_node_in_group("dpad")
+	var direction: Vector2 = dpad.direction if is_instance_valid(dpad) else Vector2.ZERO
+	var focused := picker.get_focused_item()
+	if direction.y != 0 and _picker_direction.y == 0:
+		for step in range(1, picker.item_count + 1):
+			var index := posmod(focused + step * signi(int(direction.y)), picker.item_count)
+			if not picker.is_item_disabled(index):
+				picker.set_focused_item(index)
+				break
+	_picker_direction = direction
+	if Input.is_action_just_pressed("interact") and focused >= 0 and not picker.is_item_disabled(focused):
+		_pick_gear(picker.get_item_id(focused))
+		picker.hide()

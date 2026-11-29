@@ -60,7 +60,7 @@ var _simulation_maps := {}
 var _snapshot_wait := 0.0
 var _latest_snapshot: Dictionary = {}
 const TALK_BUBBLE := preload("res://scn/UI/ChatBubble.tscn")
-enum TalkResult { REJECTED, ACCEPTED, BUSY }
+enum TalkResult { REJECTED, ACCEPTED, BUSY, JEFF_SHOP }
 const TALK_RANGE := 48.0
 const TALK_LEASE_MS := 8000
 var _talk_npc: Node2D
@@ -887,14 +887,17 @@ func request_npc_talk(npc: Node2D):
 func _on_npc_talk_result(nonce: int, result: int):
 	if nonce != _talk_nonce or not is_instance_valid(_talk_npc):
 		return
-	if result != TalkResult.ACCEPTED:
+	if result != TalkResult.ACCEPTED and result != TalkResult.JEFF_SHOP:
 		if _talk_pending and result == TalkResult.BUSY:
 			_show_busy_bubble(_talk_npc)
 		_end_local_talk(true)
 	elif _talk_pending:
 		_talk_pending = false
 		_talk_timer = 2.0
-		_talk_npc.begin_dialog()
+		if result == TalkResult.JEFF_SHOP:
+			UIManager.open(load("res://scn/UI/JeffShop.tscn"), null, "jeff_shop")
+		else:
+			_talk_npc.begin_dialog()
 
 
 func _show_busy_bubble(npc: Node2D):
@@ -912,7 +915,7 @@ func _show_busy_bubble(npc: Node2D):
 func _process(delta):
 	if not is_instance_valid(_talk_npc):
 		return
-	if not _talk_pending and not DialogManager.is_showing:
+	if not _talk_pending and not DialogManager.is_showing and UIManager.input_mode != "jeff_shop":
 		_end_local_talk(false)
 		return
 	_talk_timer -= delta
@@ -931,7 +934,10 @@ func _end_local_talk(close_dialog: bool):
 	Net.send_npc_talk(_talk_npc.npc_id, _talk_nonce, "stop")
 	_talk_npc = null
 	if close_dialog and not _talk_pending:
-		DialogManager.force_close()
+		if UIManager.input_mode == "jeff_shop":
+			UIManager.close()
+		else:
+			DialogManager.force_close()
 	_talk_pending = false
 
 
@@ -951,6 +957,9 @@ func update_npc_talk(peer_id: int, player: Dictionary, id: String, nonce: int, a
 			talk.expires = 0
 		return TalkResult.REJECTED
 	if action == "keep" and owns_talk and talk.expires > Time.get_ticks_msec():
+		if talk.get("shop", false) and not _jeff_at_counter(sim):
+			talk.expires = 0
+			return TalkResult.REJECTED
 		talk.expires = Time.get_ticks_msec() + TALK_LEASE_MS
 		return TalkResult.ACCEPTED
 	if action != "start":
@@ -960,9 +969,33 @@ func update_npc_talk(peer_id: int, player: Dictionary, id: String, nonce: int, a
 	for active_talk in sim.talks.values():
 		if active_talk.peer == peer_id:
 			return TalkResult.REJECTED
+	var shop := id == "Jeff" and _jeff_at_counter(sim)
 	sim.talks[id] = {
+		"shop": shop,
 		"peer": peer_id, "nonce": nonce, "revision": player.revision,
 		"expires": Time.get_ticks_msec() + TALK_LEASE_MS
 	}
 	npc.pause_for_dialog(player.pos)
-	return TalkResult.ACCEPTED
+	return TalkResult.JEFF_SHOP if shop else TalkResult.ACCEPTED
+
+func _jeff_at_counter(sim: Dictionary) -> bool:
+	var data := get_data("Jeff")
+	if data == null or not TimeManager.synced:
+		return false
+	var context := make_context()
+	var entry := fix_entry("Jeff", data.get_current_entry(context))
+	if entry.get("map") != sim.name or entry.get("spot") != "counter":
+		return false
+	var jeff = sim.nodes.get("Jeff")
+	var marker = sim.parent.get_parent().find_child("Jeff_counter", true, false)
+	return is_instance_valid(jeff) and marker is Node2D and not jeff.moving and jeff.global_position.distance_to(marker.global_position) <= 10.0
+
+
+func can_use_jeff_shop(peer: int, player: Dictionary) -> bool:
+	var sim: Dictionary = _simulation_maps.get(player.map, {})
+	if sim.is_empty() or not sim.ready:
+		return false
+	var talk: Dictionary = sim.talks.get("Jeff", {})
+	if not talk.get("shop", false) or talk.peer != peer or talk.revision != player.revision or talk.expires <= Time.get_ticks_msec():
+		return false
+	return _jeff_at_counter(sim) and player.has_pos and sim.nodes.Jeff.global_position.distance_to(player.pos) <= TALK_RANGE

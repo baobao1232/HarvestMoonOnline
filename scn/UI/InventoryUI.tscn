@@ -2,12 +2,44 @@
 
 [ext_resource type="Script" uid="uid://cxoj024ngu44u" path="res://scripts/UI/inventory_ui.gd" id="1_x3dly"]
 [ext_resource type="PackedScene" uid="uid://dte1y0k4f0ick" path="res://scn/UI/Slot.tscn" id="2_5i58c"]
-[ext_resource type="Texture2D" uid="uid://b2uufkc8xnsvm" path="res://Assest/UI/inventoryUI.png" id="2_q656i"]
 [ext_resource type="Texture2D" uid="uid://d0ix14l0ep2ng" path="res://Assest/Icons/Selected.png" id="4_1n1uo"]
-[ext_resource type="PackedScene" uid="uid://btuvyh7sjhqt5" path="res://scn/UI/Information.tscn" id="5_1n1uo"]
 
-[node name="InventoryUi" type="Control" unique_id=58626082]
+[sub_resource type="StyleBoxFlat" id="Wood"]
+bg_color = Color(0.48, 0.25, 0.12, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+[sub_resource type="StyleBoxFlat" id="Paper"]
+bg_color = Color(0.98, 0.88, 0.67, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+[sub_resource type="StyleBoxFlat" id="Card"]
+bg_color = Color(0.94, 0.8, 0.53, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+[sub_resource type="StyleBoxFlat" id="Button"]
+bg_color = Color(0.81, 0.54, 0.28, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+[node name="InventoryUi" type="Control" unique_id=71289954]
+texture_filter = 1
 layout_mode = 3
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
@@ -16,145 +48,748 @@ mouse_filter = 2
 script = ExtResource("1_x3dly")
 metadata/_edit_lock_ = true
 
-[node name="TextureRect" type="TextureRect" parent="." unique_id=1385664148]
-texture_filter = 1
-layout_mode = 1
-anchors_preset = 8
+[node name="TextureRect" type="Control" parent="." unique_id=1156677614]
+anchors_preset = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -560.0
-offset_top = -224.0
-offset_right = 560.0
-offset_bottom = 224.0
-grow_horizontal = 2
-grow_vertical = 2
-texture = ExtResource("2_q656i")
+offset_left = -450.0
+offset_top = -285.0
+offset_right = 450.0
+offset_bottom = 285.0
+mouse_filter = 2
+
+[node name="DefaultBoard" type="Panel" parent="TextureRect" unique_id=421510102]
+layout_mode = 0
+offset_right = 900.0
+offset_bottom = 570.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Wood")
+
+[node name="DefaultBag" type="Panel" parent="TextureRect" unique_id=479115074]
+layout_mode = 0
+offset_left = 13.0
+offset_top = 56.0
+offset_right = 551.0
+offset_bottom = 527.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Paper")
+
+[node name="DefaultGear" type="Panel" parent="TextureRect" unique_id=586097914]
+layout_mode = 0
+offset_left = 563.0
+offset_top = 56.0
+offset_right = 887.0
+offset_bottom = 527.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Paper")
+
+[node name="BoardArt" type="TextureRect" parent="TextureRect" unique_id=1942382827]
+layout_mode = 0
+offset_right = 900.0
+offset_bottom = 570.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="BagArt" type="TextureRect" parent="TextureRect" unique_id=1791118171]
+layout_mode = 0
+offset_left = 13.0
+offset_top = 56.0
+offset_right = 551.0
+offset_bottom = 527.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="GearArt" type="TextureRect" parent="TextureRect" unique_id=1211902391]
+layout_mode = 0
+offset_left = 563.0
+offset_top = 56.0
+offset_right = 887.0
+offset_bottom = 527.0
+mouse_filter = 2
+expand_mode = 1
 metadata/_edit_lock_ = true
 
-[node name="Information" parent="TextureRect" unique_id=373740583 instance=ExtResource("5_1n1uo")]
-custom_minimum_size = Vector2(351, 275)
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.062000003
-anchor_top = 0.347
-anchor_right = 0.062000003
-anchor_bottom = 0.347
-offset_left = -71.44
-offset_top = -72.45599
-offset_right = 294.56
-offset_bottom = 285.544
-grow_vertical = 2
-
-[node name="Selector" type="TextureRect" parent="TextureRect" unique_id=1589962212]
-z_index = 1
-texture_filter = 1
+[node name="DefaultTitle" type="Panel" parent="TextureRect" unique_id=999244731]
 layout_mode = 0
-offset_left = 438.0
-offset_top = 132.0
-offset_right = 536.0
-offset_bottom = 230.0
-texture = ExtResource("4_1n1uo")
+offset_left = 323.0
+offset_top = 4.0
+offset_right = 577.0
+offset_bottom = 51.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
 
-[node name="ItemNameLabel" type="Label" parent="." unique_id=1580251469]
+[node name="TitleArt" type="TextureRect" parent="TextureRect" unique_id=93233813]
 layout_mode = 0
-offset_right = 40.0
-offset_bottom = 23.0
+offset_left = 323.0
+offset_top = 4.0
+offset_right = 577.0
+offset_bottom = 51.0
+mouse_filter = 2
+expand_mode = 1
 
-[node name="SlotsGrid" type="GridContainer" parent="." unique_id=1095566532]
-texture_filter = 1
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -117.0
-offset_top = -87.0
-offset_right = 510.0
-offset_bottom = 179.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="Title" type="Label" parent="TextureRect" unique_id=890668652]
+layout_mode = 0
+offset_left = 323.0
+offset_top = 5.0
+offset_right = 577.0
+offset_bottom = 51.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 30
+text = "Túi đồ"
+horizontal_alignment = 1
+
+[node name="All" type="Button" parent="TextureRect" unique_id=2007380436]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 67.0
+offset_right = 124.0
+offset_bottom = 101.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Button")
+toggle_mode = true
+text = "Tất cả"
+
+[node name="Tools" type="Button" parent="TextureRect" unique_id=181438309]
+layout_mode = 0
+offset_left = 130.0
+offset_top = 67.0
+offset_right = 228.0
+offset_bottom = 101.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Button")
+toggle_mode = true
+text = "Công cụ"
+
+[node name="Materials" type="Button" parent="TextureRect" unique_id=799199951]
+layout_mode = 0
+offset_left = 234.0
+offset_top = 67.0
+offset_right = 332.0
+offset_bottom = 101.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Button")
+toggle_mode = true
+text = "Nguyên liệu"
+
+[node name="Crops" type="Button" parent="TextureRect" unique_id=265037281]
+layout_mode = 0
+offset_left = 338.0
+offset_top = 67.0
+offset_right = 436.0
+offset_bottom = 101.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Button")
+toggle_mode = true
+text = "Nông sản"
+
+[node name="Gear" type="Button" parent="TextureRect" unique_id=985652015]
+layout_mode = 0
+offset_left = 442.0
+offset_top = 67.0
+offset_right = 540.0
+offset_bottom = 101.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Button")
+toggle_mode = true
+text = "Trang bị"
+
+[node name="SlotsGrid" type="GridContainer" parent="TextureRect" unique_id=2000487260]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 113.0
+offset_right = 524.0
+offset_bottom = 317.0
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
 columns = 7
 metadata/_edit_lock_ = true
 
-[node name="Slot" parent="SlotsGrid" unique_id=1210919552 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot1" parent="TextureRect/SlotsGrid" unique_id=1316916202 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot3" parent="SlotsGrid" unique_id=1625078723 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot2" parent="TextureRect/SlotsGrid" unique_id=1474790915 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot2" parent="SlotsGrid" unique_id=1136527208 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot3" parent="TextureRect/SlotsGrid" unique_id=1243935936 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot4" parent="SlotsGrid" unique_id=1134976236 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot4" parent="TextureRect/SlotsGrid" unique_id=1136195353 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot5" parent="SlotsGrid" unique_id=1256195980 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot5" parent="TextureRect/SlotsGrid" unique_id=691999258 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot6" parent="SlotsGrid" unique_id=1433169582 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot6" parent="TextureRect/SlotsGrid" unique_id=1669116964 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot7" parent="SlotsGrid" unique_id=977735812 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot7" parent="TextureRect/SlotsGrid" unique_id=1514893920 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot8" parent="SlotsGrid" unique_id=896640274 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot8" parent="TextureRect/SlotsGrid" unique_id=949829467 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot9" parent="SlotsGrid" unique_id=108532454 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot9" parent="TextureRect/SlotsGrid" unique_id=1529804803 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot10" parent="SlotsGrid" unique_id=1788289802 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot10" parent="TextureRect/SlotsGrid" unique_id=451576830 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot11" parent="SlotsGrid" unique_id=1779345527 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot11" parent="TextureRect/SlotsGrid" unique_id=1029257856 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot12" parent="SlotsGrid" unique_id=1174369317 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot12" parent="TextureRect/SlotsGrid" unique_id=905374225 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot13" parent="SlotsGrid" unique_id=1688356634 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot13" parent="TextureRect/SlotsGrid" unique_id=368043027 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot14" parent="SlotsGrid" unique_id=596472852 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot14" parent="TextureRect/SlotsGrid" unique_id=1584444875 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot15" parent="SlotsGrid" unique_id=973879486 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot15" parent="TextureRect/SlotsGrid" unique_id=1685759057 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot16" parent="SlotsGrid" unique_id=475963349 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot16" parent="TextureRect/SlotsGrid" unique_id=1685280067 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot17" parent="SlotsGrid" unique_id=1634822900 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot17" parent="TextureRect/SlotsGrid" unique_id=1574137673 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot18" parent="SlotsGrid" unique_id=496610701 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot18" parent="TextureRect/SlotsGrid" unique_id=1072747710 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot19" parent="SlotsGrid" unique_id=970436431 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot19" parent="TextureRect/SlotsGrid" unique_id=2083179823 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Slot20" parent="SlotsGrid" unique_id=619182161 instance=ExtResource("2_5i58c")]
-custom_minimum_size = Vector2(86, 86)
+[node name="Slot20" parent="TextureRect/SlotsGrid" unique_id=811706170 instance=ExtResource("2_5i58c")]
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
+
+[node name="Selector" type="TextureRect" parent="TextureRect" unique_id=241545346]
+z_index = 2
+layout_mode = 0
+offset_right = 68.0
+offset_bottom = 68.0
+mouse_filter = 2
+texture = ExtResource("4_1n1uo")
+expand_mode = 1
+
+[node name="DetailsFrame" type="Panel" parent="TextureRect" unique_id=737339835]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 340.0
+offset_right = 539.0
+offset_bottom = 516.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+
+[node name="DetailsArt" type="TextureRect" parent="TextureRect" unique_id=1493672738]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 340.0
+offset_right = 539.0
+offset_bottom = 516.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Information" type="Control" parent="TextureRect" unique_id=1796040648]
+anchors_preset = 0
+offset_left = 33.0
+offset_top = 349.0
+offset_right = 531.0
+offset_bottom = 467.0
+mouse_filter = 2
+
+[node name="Preview" type="TextureRect" parent="TextureRect/Information" unique_id=1787843002]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 9.0
+offset_right = 85.0
+offset_bottom = 89.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemNameLabel" type="Label" parent="TextureRect/Information" unique_id=1082229167]
+layout_mode = 0
+offset_left = 98.0
+offset_top = 2.0
+offset_right = 485.0
+offset_bottom = 30.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 22
+
+[node name="ItemDesLabel" type="Label" parent="TextureRect/Information" unique_id=1431388777]
+layout_mode = 0
+offset_left = 98.0
+offset_top = 59.0
+offset_right = 485.0
+offset_bottom = 116.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 2
+clip_text = true
+
+[node name="ItemStackBG" type="Control" parent="TextureRect/Information" unique_id=1026049242]
+anchors_preset = 0
+offset_left = 98.0
+offset_top = 31.0
+offset_right = 485.0
+offset_bottom = 55.0
+mouse_filter = 2
+
+[node name="ItemStack" type="Label" parent="TextureRect/Information/ItemStackBG" unique_id=1863064040]
+layout_mode = 0
+offset_right = 387.0
+offset_bottom = 24.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 18
+
+[node name="Use" type="Button" parent="TextureRect" unique_id=827369793]
+layout_mode = 0
+offset_left = 98.0
+offset_top = 478.0
+offset_right = 226.0
+offset_bottom = 510.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Button")
+text = "Dùng"
+
+[node name="Hotbar" type="Button" parent="TextureRect" unique_id=1823532262]
+layout_mode = 0
+offset_left = 233.0
+offset_top = 478.0
+offset_right = 361.0
+offset_bottom = 510.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Button")
+text = "Hotbar"
+
+[node name="Drop" type="Button" parent="TextureRect" unique_id=1201730179]
+layout_mode = 0
+offset_left = 367.0
+offset_top = 478.0
+offset_right = 495.0
+offset_bottom = 510.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Button")
+text = "Bỏ"
+
+[node name="GearTitle" type="Label" parent="TextureRect" unique_id=1329749199]
+layout_mode = 0
+offset_left = 580.0
+offset_top = 66.0
+offset_right = 870.0
+offset_bottom = 103.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 26
+text = "Trang bị"
+horizontal_alignment = 1
+
+[node name="CharacterBackdrop" type="TextureRect" parent="TextureRect" unique_id=1292334611]
+layout_mode = 0
+offset_left = 651.0
+offset_top = 134.0
+offset_right = 785.0
+offset_bottom = 370.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="CharacterPreview" type="TextureRect" parent="TextureRect" unique_id=342149931]
+layout_mode = 0
+offset_left = 654.0
+offset_top = 177.0
+offset_right = 787.0
+offset_bottom = 408.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="helmetPlate" type="Panel" parent="TextureRect" unique_id=444147887]
+layout_mode = 0
+offset_left = 575.0
+offset_top = 110.0
+offset_right = 635.0
+offset_bottom = 170.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+metadata/_edit_lock_ = true
+
+[node name="helmetSlotArt" type="TextureRect" parent="TextureRect/helmetPlate" unique_id=2023471852]
+layout_mode = 0
+offset_right = 60.0
+offset_bottom = 60.0
+mouse_filter = 2
+expand_mode = 1
+metadata/_edit_lock_ = true
+
+[node name="helmetIcon" type="TextureRect" parent="TextureRect/helmetPlate/helmetSlotArt" unique_id=1645769757]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 7.0
+offset_right = 56.0
+offset_bottom = 53.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+metadata/_edit_lock_ = true
+
+[node name="helmet" type="Label" parent="TextureRect/helmetPlate/helmetSlotArt" unique_id=121748628]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 57.0
+offset_right = 59.0
+offset_bottom = 104.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 15
+text = "Nón
+"
+horizontal_alignment = 1
+metadata/_edit_lock_ = true
+
+[node name="armorPlate" type="Panel" parent="TextureRect" unique_id=1332043804]
+layout_mode = 0
+offset_left = 575.0
+offset_top = 188.0
+offset_right = 635.0
+offset_bottom = 248.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+metadata/_edit_lock_ = true
+
+[node name="armorSlotArt" type="TextureRect" parent="TextureRect/armorPlate" unique_id=1708082379]
+layout_mode = 0
+offset_right = 60.0
+offset_bottom = 60.0
+mouse_filter = 2
+expand_mode = 1
+metadata/_edit_lock_ = true
+
+[node name="armorIcon" type="TextureRect" parent="TextureRect/armorPlate/armorSlotArt" unique_id=521700336]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 7.0
+offset_right = 56.0
+offset_bottom = 53.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+metadata/_edit_lock_ = true
+
+[node name="armor" type="Label" parent="TextureRect/armorPlate/armorSlotArt" unique_id=791584493]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 58.0
+offset_right = 60.0
+offset_bottom = 105.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 15
+text = "Áo
+"
+horizontal_alignment = 1
+metadata/_edit_lock_ = true
+
+[node name="pantsPlate" type="Panel" parent="TextureRect" unique_id=200184461]
+layout_mode = 0
+offset_left = 575.0
+offset_top = 266.0
+offset_right = 635.0
+offset_bottom = 326.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+metadata/_edit_lock_ = true
+
+[node name="pantsSlotArt" type="TextureRect" parent="TextureRect/pantsPlate" unique_id=1946999918]
+layout_mode = 0
+offset_right = 60.0
+offset_bottom = 60.0
+mouse_filter = 2
+expand_mode = 1
+metadata/_edit_lock_ = true
+
+[node name="pantsIcon" type="TextureRect" parent="TextureRect/pantsPlate/pantsSlotArt" unique_id=35664896]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 7.0
+offset_right = 56.0
+offset_bottom = 53.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+metadata/_edit_lock_ = true
+
+[node name="pants" type="Label" parent="TextureRect/pantsPlate/pantsSlotArt" unique_id=1307678720]
+layout_mode = 0
+offset_top = 56.0
+offset_right = 60.0
+offset_bottom = 103.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 15
+text = "Quần"
+horizontal_alignment = 1
+metadata/_edit_lock_ = true
+
+[node name="bootsPlate" type="Panel" parent="TextureRect" unique_id=1696931083]
+layout_mode = 0
+offset_left = 575.0
+offset_top = 344.0
+offset_right = 635.0
+offset_bottom = 404.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+metadata/_edit_lock_ = true
+
+[node name="bootsSlotArt" type="TextureRect" parent="TextureRect/bootsPlate" unique_id=1161974530]
+layout_mode = 0
+offset_right = 60.0
+offset_bottom = 60.0
+mouse_filter = 2
+expand_mode = 1
+metadata/_edit_lock_ = true
+
+[node name="bootsIcon" type="TextureRect" parent="TextureRect/bootsPlate/bootsSlotArt" unique_id=385306263]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 7.0
+offset_right = 56.0
+offset_bottom = 53.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+metadata/_edit_lock_ = true
+
+[node name="boots" type="Label" parent="TextureRect/bootsPlate/bootsSlotArt" unique_id=605699113]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 58.0
+offset_right = 60.0
+offset_bottom = 105.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 15
+text = "Giày"
+horizontal_alignment = 1
+metadata/_edit_lock_ = true
+
+[node name="glovesPlate" type="Panel" parent="TextureRect" unique_id=2068614885]
+layout_mode = 0
+offset_left = 804.0
+offset_top = 110.0
+offset_right = 864.0
+offset_bottom = 170.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+metadata/_edit_lock_ = true
+
+[node name="glovesSlotArt" type="TextureRect" parent="TextureRect/glovesPlate" unique_id=1356653715]
+layout_mode = 0
+offset_right = 60.0
+offset_bottom = 60.0
+mouse_filter = 2
+expand_mode = 1
+metadata/_edit_lock_ = true
+
+[node name="glovesIcon" type="TextureRect" parent="TextureRect/glovesPlate/glovesSlotArt" unique_id=263432057]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 7.0
+offset_right = 56.0
+offset_bottom = 53.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+metadata/_edit_lock_ = true
+
+[node name="gloves" type="Label" parent="TextureRect/glovesPlate/glovesSlotArt" unique_id=1253014753]
+layout_mode = 0
+offset_left = -2.0
+offset_top = 56.0
+offset_right = 62.0
+offset_bottom = 103.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 15
+text = "Găng tay"
+horizontal_alignment = 1
+metadata/_edit_lock_ = true
+
+[node name="HeldPlate" type="Panel" parent="TextureRect" unique_id=200282574]
+layout_mode = 0
+offset_left = 804.0
+offset_top = 344.0
+offset_right = 864.0
+offset_bottom = 404.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+metadata/_edit_lock_ = true
+
+[node name="HeldSlotArt" type="TextureRect" parent="TextureRect/HeldPlate" unique_id=619575311]
+layout_mode = 0
+offset_right = 60.0
+offset_bottom = 60.0
+mouse_filter = 2
+expand_mode = 1
+metadata/_edit_lock_ = true
+
+[node name="HeldIcon" type="TextureRect" parent="TextureRect/HeldPlate/HeldSlotArt" unique_id=256407786]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 7.0
+offset_right = 56.0
+offset_bottom = 53.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+metadata/_edit_lock_ = true
+
+[node name="Held" type="Label" parent="TextureRect/HeldPlate/HeldSlotArt" unique_id=667315604]
+layout_mode = 0
+offset_left = -1.0
+offset_top = 56.0
+offset_right = 59.0
+offset_bottom = 78.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 15
+text = "Cầm tay"
+horizontal_alignment = 1
+metadata/_edit_lock_ = true
+
+[node name="GearStatsFrame" type="Panel" parent="TextureRect" unique_id=1074018506]
+layout_mode = 0
+offset_left = 577.0
+offset_top = 432.0
+offset_right = 873.0
+offset_bottom = 515.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+
+[node name="GearStatsArt" type="TextureRect" parent="TextureRect" unique_id=1445838204]
+layout_mode = 0
+offset_left = 577.0
+offset_top = 432.0
+offset_right = 873.0
+offset_bottom = 515.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="GearStats" type="Label" parent="TextureRect" unique_id=626913977]
+layout_mode = 0
+offset_left = 585.0
+offset_top = 440.0
+offset_right = 866.0
+offset_bottom = 506.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 16
+
+[node name="Close" type="Button" parent="TextureRect" unique_id=32139391]
+layout_mode = 0
+offset_left = 377.0
+offset_top = 531.0
+offset_right = 523.0
+offset_bottom = 562.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Button")
+text = "Đóng"
+
+[node name="GearPicker" type="PopupMenu" parent="TextureRect" unique_id=294050839]
+
+[node name="accessoryPlate" type="Panel" parent="TextureRect" unique_id=597538556]
+layout_mode = 0
+offset_left = 804.0
+offset_top = 188.0
+offset_right = 864.0
+offset_bottom = 248.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+metadata/_edit_lock_ = true
+
+[node name="accessorySlotArt" type="TextureRect" parent="TextureRect/accessoryPlate" unique_id=318049304]
+layout_mode = 0
+offset_right = 60.0
+offset_bottom = 60.0
+mouse_filter = 2
+expand_mode = 1
+metadata/_edit_lock_ = true
+
+[node name="accessoryIcon" type="TextureRect" parent="TextureRect/accessoryPlate/accessorySlotArt" unique_id=1125682239]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 6.0
+offset_right = 56.0
+offset_bottom = 52.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+metadata/_edit_lock_ = true
+
+[node name="accessoryLabel" type="Label" parent="TextureRect/accessoryPlate/accessorySlotArt" unique_id=1450414923]
+layout_mode = 0
+offset_left = -8.0
+offset_top = 55.0
+offset_right = 68.0
+offset_bottom = 77.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 15
+text = "Phụ kiện 1"
+horizontal_alignment = 1
+metadata/_edit_lock_ = true
+
+[node name="accessory2Plate" type="Panel" parent="TextureRect" unique_id=1776082285]
+layout_mode = 0
+offset_left = 804.0
+offset_top = 266.0
+offset_right = 864.0
+offset_bottom = 326.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+metadata/_edit_lock_ = true
+
+[node name="accessory2SlotArt" type="TextureRect" parent="TextureRect/accessory2Plate" unique_id=2055338770]
+layout_mode = 0
+offset_right = 60.0
+offset_bottom = 60.0
+mouse_filter = 2
+expand_mode = 1
+metadata/_edit_lock_ = true
+
+[node name="accessory2Icon" type="TextureRect" parent="TextureRect/accessory2Plate/accessory2SlotArt" unique_id=822903565]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 7.0
+offset_right = 56.0
+offset_bottom = 53.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+metadata/_edit_lock_ = true
+
+[node name="accessory2Label" type="Label" parent="TextureRect/accessory2Plate/accessory2SlotArt" unique_id=1979545015]
+layout_mode = 0
+offset_left = -8.0
+offset_top = 55.0
+offset_right = 68.0
+offset_bottom = 77.0
+theme_override_colors/font_color = Color(0.26, 0.13, 0.06, 1)
+theme_override_font_sizes/font_size = 15
+text = "Phụ kiện 2"
+horizontal_alignment = 1
+metadata/_edit_lock_ = true

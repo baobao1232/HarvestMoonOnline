@@ -8,6 +8,7 @@ const OUT_PATH := "D:/Xamp/htdocs/hvm/api/items.json"
 const TYPES := ["consumable", "equipment", "material", "quest", "tool", "seed"]
 # export_items.gd
 const TOOLS := ["none", "hoe", "axe", "pickaxe", "watering_can", "sickle", "hammer"]
+const EQUIP_SLOTS := ["", "helmet", "armor", "pants", "gloves", "boots", "weapon", "accessory"]
 const TYPE_TOOL := 4
 const TYPE_SEED := 5
 const TAG_FOOD := 0
@@ -77,6 +78,8 @@ func _add(it):
 	else:
 		entry["type"] = TYPES[t]
 
+	if t == ItemData.ItemType.EQUIPMENT:
+		entry["equip_slot"] = EQUIP_SLOTS[int(it.equip_slot)]
 	items[it.id] = entry
 
 	if t == TYPE_SEED and it.grow_days.size() > 0 and it.crop_textures.size() > 0 and it.harvest_item != null:

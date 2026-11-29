@@ -294,13 +294,16 @@ func _confirm() -> void:
 	_update_cursor()
 
 
-func _equip(key: String, item_id: String) -> void:
-	EquipData.set_item(key, item_id)
-	Server._save_remote(true)
-
-	var player = SceneManager.player
-	if player != null and is_instance_valid(player) and player.has_method("apply_equipment"):
-		player.apply_equipment()
+func _equip(key: String, item_id: String):
+	Server.api("equip_item", {"key": key, "item": item_id}, func(result):
+		if not is_inside_tree():
+			return
+		if result.get("ok", false):
+			_refresh_slots()
+			_show_slot_info()
+		else:
+			info.text = result.get("msg", "Không thể đổi trang bị.")
+	)
 
 
 func _back() -> void:

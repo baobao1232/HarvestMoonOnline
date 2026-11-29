@@ -85,7 +85,7 @@ func _physics_process(delta):
 
 	_sync_net(delta)
 
-	var is_locked := DialogManager.is_showing or UIManager.input_mode != "player"
+	var is_locked := Client.changing_map or DialogManager.is_showing or UIManager.input_mode != "player"
 	if is_locked:
 		velocity = Vector2.ZERO
 		if not is_showing_item:
@@ -331,6 +331,8 @@ func _on_anim_finished():
 # INTERACT (nút A)
 # ===============================
 func _process(_delta):
+	if Client.changing_map:
+		return
 
 	if not Input.is_action_just_pressed("interact"):
 		return
@@ -343,6 +345,12 @@ func _process(_delta):
 		return
 
 	if is_showing_item:
+		return
+
+	var peer := Net.nearby_trade_peer(global_position)
+	if peer != 0:
+		UIManager.open(preload("res://scn/UI/PlayerTrade.tscn"), null, "trade")
+		UIManager.current_ui.open_interaction(peer)
 		return
 
 	var target = get_interact_target()
@@ -375,49 +383,12 @@ func get_interact_target():
 # ===============================
 # EQUIPMENT LAYER
 # ===============================
-const LAYER_NODES := {
-	"helmet": "layer_non",
-	"armor":  "layer_ao",
-	"pants":  "layer_quan",
-	"gloves": "layer_gangtay",
-	"boots":  "layer_giay",
-}
-
-
-# equip_ui gọi hàm này sau mỗi lần đổi đồ
 func apply_equipment():
+	var gear := {}
+	for key in preload("res://scripts/Players/equipment_visual.gd").LAYER_NODES:
+		var id := EquipData.get_id(key)
+		if not id.is_empty():
+			gear[key] = id
+	preload("res://scripts/Players/equipment_visual.gd").apply(self, gear)
+	Net.set_visible_equipment(gear)
 
-	for key in LAYER_NODES:
-
-		var layer = get_node_or_null(LAYER_NODES[key])
-		if layer == null or not layer.has_method("set_sheets"):
-			continue
-
-		var it := EquipData.get_item(key)
-
-		if it == null or not it.has_layer():
-			layer.set_sheets({})
-		else:
-			layer.set_sheets(_build_sheet_map(it.get_layer_sheets()))
-
-
-# {sheet gốc (Texture) : sheet layer (Texture)} dựa vào tên file của sheet gốc
-func _build_sheet_map(by_name: Dictionary) -> Dictionary:
-
-	var map := {}
-	var frames: SpriteFrames = anim.sprite_frames
-
-	for an in frames.get_animation_names():
-		for i in frames.get_frame_count(an):
-
-			var tex = frames.get_frame_texture(an, i)
-			var base = tex.atlas if tex is AtlasTexture else tex   # showitem dùng cả ảnh
-
-			if base == null or map.has(base):
-				continue
-
-			var n: String = base.resource_path.get_file().get_basename()
-			if by_name.has(n):
-				map[base] = by_name[n]
-
-	return map

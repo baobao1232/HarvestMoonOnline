@@ -439,6 +439,12 @@ func _apply_state(r: Dictionary):
 	if player_data == null:
 		return
 
+	if r.has("gold"):
+		player_data.gold = int(r.gold)
+	if r.get("equipped") is Dictionary:
+		player_data.quests["equip"] = r["equipped"]
+		if is_instance_valid(SceneManager.player):
+			SceneManager.player.apply_equipment()
 	var inventory = r.get("inventory")
 	var hotbar = r.get("hotbar")
 	player_data.apply_server_slots(inventory, hotbar)

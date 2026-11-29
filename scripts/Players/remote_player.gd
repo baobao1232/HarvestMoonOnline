@@ -139,3 +139,7 @@ func _set_item(item_id: String):
 func _apply(e):
 	_play(e.anim)
 	_set_item(e.item)
+
+
+func apply_remote_equipment(gear: Dictionary):
+	preload("res://scripts/Players/equipment_visual.gd").apply(self, gear)

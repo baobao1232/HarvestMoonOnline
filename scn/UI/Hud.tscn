@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://djxt3k50pp8o1" path="res://scripts/UI/hud.gd" id="1_oqca6"]
 [ext_resource type="PackedScene" uid="uid://bgifqxd5cad5x" path="res://scn/UI/HotbarSlot.tscn" id="3_0fhak"]
 [ext_resource type="Texture2D" uid="uid://d0ix14l0ep2ng" path="res://Assest/Icons/Selected.png" id="4_oqca6"]
-[ext_resource type="Script" uid="uid://cs7f1ms8nbqu7" path="res://scripts/time_label.gd" id="7_i7f4g"]
+[ext_resource type="PackedScene" path="res://scn/UI/HudStatus.tscn" id="7_status"]
 
 [sub_resource type="CompressedTexture2D" id="CompressedTexture2D_bwx5r"]
 load_path = "res://.godot/imported/home_icon.png-748fcd339094508d178b7fa00288dae7.ctex"
@@ -18,13 +18,13 @@ script = ExtResource("1_oqca6")
 texture_filter = 1
 anchors_preset = 6
 anchor_left = 1.0
-anchor_top = 0.5
+anchor_top = 0.0
 anchor_right = 1.0
-anchor_bottom = 0.5
+anchor_bottom = 0.0
 offset_left = -143.0
-offset_top = -214.0
+offset_top = 188.0
 offset_right = -43.0
-offset_bottom = -114.0
+offset_bottom = 288.0
 grow_horizontal = 0
 grow_vertical = 2
 theme_override_constants/separation = 13
@@ -59,15 +59,7 @@ grow_vertical = 2
 texture = SubResource("CompressedTexture2D_nb8xc")
 metadata/_edit_lock_ = true
 
-[node name="TimeLabel" type="Label" parent="." unique_id=1199372587]
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -40.0
-offset_bottom = 23.0
-grow_horizontal = 0
-script = ExtResource("7_i7f4g")
-metadata/_edit_lock_ = true
+[node name="HudStatus" parent="." instance=ExtResource("7_status")]
 
 [node name="BoxHotbar" type="GridContainer" parent="." unique_id=365059744]
 anchors_preset = 7

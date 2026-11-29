@@ -122,14 +122,15 @@ grow_horizontal = 2
 grow_vertical = 2
 texture = SubResource("CompressedTexture2D_1dy3o")
 
-[node name="BtnShop" type="Button" parent="BG/GridContainer" unique_id=323337518]
+[node name="BtnRelations" type="Button" parent="BG/GridContainer" unique_id=323337518]
 custom_minimum_size = Vector2(100, 100)
 layout_mode = 2
 flat = true
+tooltip_text = "Quan hệ"
 icon_alignment = 1
 expand_icon = true
 
-[node name="icon" type="TextureRect" parent="BG/GridContainer/BtnShop" unique_id=1872086173]
+[node name="icon" type="TextureRect" parent="BG/GridContainer/BtnRelations" unique_id=1872086173]
 mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15

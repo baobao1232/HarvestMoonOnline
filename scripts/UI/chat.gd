@@ -234,6 +234,7 @@ func _command(line: String):
 		"help":
 			_sys("/clear  - xoá khung chat")
 			_sys("/stuck  - thoát khi bị kẹt")
+			_sys("/shop  - mở cửa hàng Jeff để test giao diện")
 			if Server.is_admin:
 				_sys("/give <item_id> [số lượng]  - nhận vật phẩm")
 				_sys("/items  - xem danh sách item_id")
@@ -242,6 +243,9 @@ func _command(line: String):
 				_sys("/tp <spawn>  - tới marker trong map hiện tại")
 				_sys("/tele <npc>  - dịch chuyển tới chỗ NPC")
 				_sys("/time <giờ> [phút]  - đặt giờ (hoặc: sang, trua, chieu, toi, khuya)")
+		"shop":
+			UIManager.open(preload("res://scn/UI/JeffShop.tscn"), null, "jeff_shop_preview")
+			UIManager.current_ui.start_preview()
 		"stuck":
 			_cmd_stuck()
 		"tele":

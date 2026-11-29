@@ -18,8 +18,8 @@ var gold : int = 0
 # ===== stamina =====
 var energy : int = 100
 var max_energy : int = 100
-var hp: Variant = null
-var max_hp: Variant = null
+var hp: int = 100
+var max_hp: int = 100
 var luck: Variant = null
 
 # ===== level system =====
@@ -112,6 +112,8 @@ func to_dict():
 		"pos_y": pos.y,
 		"gold": gold,
 		"energy": energy,
+		"hp": hp,
+		"max_hp": max_hp,
 		"is_newbie": is_newbie,
 		"max_energy": max_energy,
 		"level": level,
@@ -142,8 +144,10 @@ func from_dict(data: Dictionary):
 
 	energy = data.get("energy", 100)
 	max_energy = data.get("max_energy", 100)
-	hp = data.get("hp", data.get("health"))
-	max_hp = data.get("max_hp", data.get("max_health"))
+	var maximum = data.get("max_hp", data.get("max_health"))
+	max_hp = maxi(1, int(maximum)) if maximum != null else 100
+	var current = data.get("hp", data.get("health"))
+	hp = clampi(int(current), 0, max_hp) if current != null else max_hp
 	luck = data.get("luck")
 
 	level = data.get("level", 1)

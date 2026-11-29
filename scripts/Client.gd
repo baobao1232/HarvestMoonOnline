@@ -20,6 +20,7 @@ func _ready():
 
 	Net.remote_joined.connect(_on_remote_joined)
 	Net.remote_state.connect(_on_remote_state)
+	Net.remote_equipment.connect(_on_remote_equipment)
 	Net.remote_left.connect(_on_remote_left)
 	Net.room_view_cleared.connect(_on_room_view_cleared)
 
@@ -107,6 +108,7 @@ func _spawn_remote(id, d):
 	player.get_parent().add_child(p)     # cùng YSort với player local
 	p.setup(d.name, d.pos, d.anim)
 	p.push_state(d.pos, d.anim, d.ts, d.item)
+	p.apply_remote_equipment(d.get("gear", {}))
 
 	other_players[id] = p
 	Dbg.p("👤 SPAWN REMOTE:", id, d.name)
@@ -123,6 +125,41 @@ func _despawn_remote(id):
 # =========================
 # MAP
 # =========================
+const LOADING_SCREEN := preload("res://scn/UI/LoadingScreen.tscn")
+var _loading_screen: CanvasLayer
+
+
+func show_loading(message: String):
+	if not is_instance_valid(_loading_screen):
+		_loading_screen = LOADING_SCREEN.instantiate()
+		add_child(_loading_screen)
+		var footer := _loading_screen.get_node("Screen/Footer")
+		if footer.get_node("TrackArt").texture != null:
+			footer.get_node("Progress").add_theme_stylebox_override("background", StyleBoxEmpty.new())
+	_set_loading_progress(message)
+
+
+func _set_loading_progress(message: String, fraction := -1.0):
+	var footer := _loading_screen.get_node("Screen/Footer")
+	footer.get_node("Status").text = message
+	var bar := footer.get_node("Progress") as ProgressBar
+	var fill := footer.get_node("FillArt") as TextureProgressBar
+	var custom := fraction >= 0.0 and fill.texture_progress != null
+	fill.visible = custom
+	bar.visible = not custom
+	bar.indeterminate = fraction < 0.0
+	if fraction >= 0.0:
+		bar.value = fraction * 100.0
+		fill.value = bar.value
+
+
+func hide_loading():
+	if is_instance_valid(_loading_screen):
+		_loading_screen.hide()
+		_loading_screen.queue_free()
+		_loading_screen = null
+
+
 const MAX_PREFETCHED_MAPS := 3
 var _loading_maps := {}
 var _prefetched_maps := {}
@@ -153,21 +190,34 @@ func _on_map_changed(path: String, spawn: String):
 	if changing_map:
 		return
 	changing_map = true
+	show_loading("Đang tải bản đồ…")
 	_commit_map.call_deferred(path, spawn)
 
 
 func _commit_map(path: String, spawn: String):
 	if not is_instance_valid(player_data):
 		changing_map = false
+		hide_loading()
 		return
 	var tree := get_tree()
 	var old_map := tree.current_scene
 	prefetch_map(path)
+	await tree.process_frame
+	await tree.process_frame
+	if tree.current_scene != old_map or not is_instance_valid(player_data):
+		changing_map = false
+		hide_loading()
+		return
 
 	while _loading_maps.has(path):
+		var progress := []
+		ResourceLoader.load_threaded_get_status(path, progress)
+		if not progress.is_empty():
+			_set_loading_progress("Đang tải bản đồ…", minf(float(progress[0]), 0.95))
 		await tree.process_frame
 		if tree.current_scene != old_map or not is_instance_valid(player_data):
 			changing_map = false
+			hide_loading()
 			return
 
 	var packed: PackedScene = _prefetched_maps.get(path)
@@ -177,6 +227,7 @@ func _commit_map(path: String, spawn: String):
 	if packed == null:
 		push_warning("Không tải được map: %s" % path)
 		changing_map = false
+		hide_loading()
 		return
 
 	var new_map := packed.instantiate()
@@ -218,7 +269,9 @@ func _commit_map(path: String, spawn: String):
 	if player.has_method("apply_equipment"):
 		player.apply_equipment()
 
+	_set_loading_progress("Đã tải xong", 1.0)
 	changing_map = false
+	hide_loading()
 	for id in remote_data.keys():
 		_sync_remote(id)
 	Server.request_save_position(player.global_position.round(), path, true)
@@ -273,3 +326,12 @@ func _on_chat_bubble(sender_id, _pname, text):
 	var b = BUBBLE_SCENE.instantiate()
 	node.add_child(b)
 	b.setup(text)
+
+
+func _on_remote_equipment(id: int, gear: Dictionary):
+	if not remote_data.has(id):
+		return
+	remote_data[id].gear = gear
+	var remote = other_players.get(id)
+	if is_instance_valid(remote):
+		remote.apply_remote_equipment(gear)

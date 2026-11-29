@@ -1,0 +1,383 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/UI/farm_overview.gd" id="1"]
+[sub_resource type="StyleBoxFlat" id="Wood"]
+bg_color = Color(0.48, 0.25, 0.12, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+[sub_resource type="StyleBoxFlat" id="Paper"]
+bg_color = Color(0.98, 0.88, 0.67, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+[sub_resource type="StyleBoxFlat" id="Card"]
+bg_color = Color(0.94, 0.8, 0.53, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+[sub_resource type="StyleBoxFlat" id="Button"]
+bg_color = Color(0.81, 0.54, 0.28, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.47, 0.26, 0.13, 1)
+
+
+
+[node name="FarmOverview" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture_filter = 1
+mouse_filter = 2
+script = ExtResource("1")
+[node name="Board" type="Control" parent="."]
+offset_left = -450.0
+offset_top = -285.0
+offset_right = 450.0
+offset_bottom = 285.0
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+mouse_filter = 2
+[node name="DefaultBoard" type="Panel" parent="Board"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 900.0
+offset_bottom = 570.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Wood")
+[node name="DefaultTabs" type="Panel" parent="Board"]
+offset_left = 17.0
+offset_top = 62.0
+offset_right = 196.0
+offset_bottom = 514.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Paper")
+[node name="DefaultSummary" type="Panel" parent="Board"]
+offset_left = 206.0
+offset_top = 62.0
+offset_right = 556.0
+offset_bottom = 514.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Paper")
+[node name="DefaultDetail" type="Panel" parent="Board"]
+offset_left = 566.0
+offset_top = 62.0
+offset_right = 883.0
+offset_bottom = 514.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Paper")
+[node name="BoardArt" type="TextureRect" parent="Board"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 900.0
+offset_bottom = 570.0
+mouse_filter = 2
+expand_mode = 1
+[node name="TabsArt" type="TextureRect" parent="Board"]
+offset_left = 17.0
+offset_top = 62.0
+offset_right = 196.0
+offset_bottom = 514.0
+mouse_filter = 2
+expand_mode = 1
+[node name="SummaryArt" type="TextureRect" parent="Board"]
+offset_left = 206.0
+offset_top = 62.0
+offset_right = 556.0
+offset_bottom = 514.0
+mouse_filter = 2
+expand_mode = 1
+[node name="DetailArt" type="TextureRect" parent="Board"]
+offset_left = 566.0
+offset_top = 62.0
+offset_right = 883.0
+offset_bottom = 514.0
+mouse_filter = 2
+expand_mode = 1
+[node name="DefaultTitle" type="Panel" parent="Board"]
+offset_left = 262.0
+offset_top = 7.0
+offset_right = 638.0
+offset_bottom = 53.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="TitleArt" type="TextureRect" parent="Board"]
+offset_left = 262.0
+offset_top = 7.0
+offset_right = 638.0
+offset_bottom = 53.0
+mouse_filter = 2
+expand_mode = 1
+[node name="Title" type="Label" parent="Board"]
+offset_left = 262.0
+offset_top = 8.0
+offset_right = 638.0
+offset_bottom = 50.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 29
+text = "Quản lý nông trại"
+horizontal_alignment = 1
+[node name="Overview" type="Button" parent="Board"]
+offset_left = 28.0
+offset_top = 77.0
+offset_right = 185.0
+offset_bottom = 122.0
+text = "Tổng quan"
+theme_override_styles/normal = SubResource("Button")
+theme_override_styles/pressed = SubResource("Card")
+theme_override_colors/font_pressed_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+toggle_mode = true
+[node name="Fields" type="Button" parent="Board"]
+offset_left = 28.0
+offset_top = 135.0
+offset_right = 185.0
+offset_bottom = 180.0
+text = "Ruộng"
+theme_override_styles/normal = SubResource("Button")
+theme_override_styles/pressed = SubResource("Card")
+theme_override_colors/font_pressed_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+toggle_mode = true
+[node name="Animals" type="Button" parent="Board"]
+offset_left = 28.0
+offset_top = 193.0
+offset_right = 185.0
+offset_bottom = 238.0
+text = "Chuồng trại"
+theme_override_styles/normal = SubResource("Button")
+theme_override_styles/pressed = SubResource("Card")
+theme_override_colors/font_pressed_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+toggle_mode = true
+[node name="FarmIllustration" type="TextureRect" parent="Board"]
+offset_left = 26.0
+offset_top = 259.0
+offset_right = 187.0
+offset_bottom = 500.0
+mouse_filter = 2
+expand_mode = 1
+[node name="SummaryTitle" type="Label" parent="Board"]
+offset_left = 221.0
+offset_top = 78.0
+offset_right = 540.0
+offset_bottom = 116.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 21
+text = "Nông trại của bạn"
+horizontal_alignment = 1
+[node name="Date" type="Label" parent="Board"]
+offset_left = 221.0
+offset_top = 117.0
+offset_right = 540.0
+offset_bottom = 148.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 16
+text = ""
+horizontal_alignment = 1
+[node name="TilesCard" type="Panel" parent="Board"]
+offset_left = 221.0
+offset_top = 155.0
+offset_right = 541.0
+offset_bottom = 200.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="TilesLabel" type="Label" parent="Board"]
+offset_left = 232.0
+offset_top = 163.0
+offset_right = 442.0
+offset_bottom = 195.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+text = "Ô đất đã cuốc"
+horizontal_alignment = 0
+[node name="Tiles" type="Label" parent="Board"]
+offset_left = 451.0
+offset_top = 162.0
+offset_right = 531.0
+offset_bottom = 194.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 20
+text = "—"
+horizontal_alignment = 1
+[node name="PlantedCard" type="Panel" parent="Board"]
+offset_left = 221.0
+offset_top = 210.0
+offset_right = 541.0
+offset_bottom = 255.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="PlantedLabel" type="Label" parent="Board"]
+offset_left = 232.0
+offset_top = 218.0
+offset_right = 442.0
+offset_bottom = 250.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+text = "Ô đã gieo"
+horizontal_alignment = 0
+[node name="Planted" type="Label" parent="Board"]
+offset_left = 451.0
+offset_top = 217.0
+offset_right = 531.0
+offset_bottom = 249.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 20
+text = "—"
+horizontal_alignment = 1
+[node name="WateredCard" type="Panel" parent="Board"]
+offset_left = 221.0
+offset_top = 265.0
+offset_right = 541.0
+offset_bottom = 310.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="WateredLabel" type="Label" parent="Board"]
+offset_left = 232.0
+offset_top = 273.0
+offset_right = 442.0
+offset_bottom = 305.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+text = "Ô đã tưới"
+horizontal_alignment = 0
+[node name="Watered" type="Label" parent="Board"]
+offset_left = 451.0
+offset_top = 272.0
+offset_right = 531.0
+offset_bottom = 304.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 20
+text = "—"
+horizontal_alignment = 1
+[node name="ReadyCard" type="Panel" parent="Board"]
+offset_left = 221.0
+offset_top = 320.0
+offset_right = 541.0
+offset_bottom = 365.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="ReadyLabel" type="Label" parent="Board"]
+offset_left = 232.0
+offset_top = 328.0
+offset_right = 442.0
+offset_bottom = 360.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+text = "Ô thu hoạch được"
+horizontal_alignment = 0
+[node name="Ready" type="Label" parent="Board"]
+offset_left = 451.0
+offset_top = 327.0
+offset_right = 531.0
+offset_bottom = 359.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 20
+text = "—"
+horizontal_alignment = 1
+[node name="LivestockCard" type="Panel" parent="Board"]
+offset_left = 221.0
+offset_top = 375.0
+offset_right = 541.0
+offset_bottom = 420.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="LivestockLabel" type="Label" parent="Board"]
+offset_left = 232.0
+offset_top = 383.0
+offset_right = 442.0
+offset_bottom = 415.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+text = "Vật nuôi"
+horizontal_alignment = 0
+[node name="Livestock" type="Label" parent="Board"]
+offset_left = 451.0
+offset_top = 382.0
+offset_right = 531.0
+offset_bottom = 414.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 20
+text = "—"
+horizontal_alignment = 1
+[node name="PointsCard" type="Panel" parent="Board"]
+offset_left = 221.0
+offset_top = 430.0
+offset_right = 541.0
+offset_bottom = 475.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+[node name="PointsLabel" type="Label" parent="Board"]
+offset_left = 232.0
+offset_top = 438.0
+offset_right = 442.0
+offset_bottom = 470.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+text = "Điểm nông trại"
+horizontal_alignment = 0
+[node name="Points" type="Label" parent="Board"]
+offset_left = 451.0
+offset_top = 437.0
+offset_right = 531.0
+offset_bottom = 469.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 20
+text = "—"
+horizontal_alignment = 1
+[node name="DetailTitle" type="Label" parent="Board"]
+offset_left = 578.0
+offset_top = 78.0
+offset_right = 867.0
+offset_bottom = 118.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 22
+text = ""
+horizontal_alignment = 1
+[node name="DetailScroll" type="ScrollContainer" parent="Board"]
+offset_left = 580.0
+offset_top = 126.0
+offset_right = 867.0
+offset_bottom = 500.0
+horizontal_scroll_mode = 0
+[node name="Rows" type="VBoxContainer" parent="Board/DetailScroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 13
+[node name="Close" type="Button" parent="Board"]
+offset_left = 377.0
+offset_top = 526.0
+offset_right = 523.0
+offset_bottom = 558.0
+text = "Đóng"
+theme_override_styles/normal = SubResource("Button")
+theme_override_styles/pressed = SubResource("Card")
+theme_override_colors/font_pressed_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18

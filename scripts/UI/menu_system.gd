@@ -121,17 +121,18 @@ func confirm():
 			UIManager.open(scene, null, "inventory")
 
 		1:
-			Dbg.p("QUEST")
+			UIManager.open(preload("res://scn/UI/QuestLog.tscn"), null, "quests")
 
 		2:
-			Dbg.p("CROPS")
+			UIManager.open(preload("res://scn/UI/FarmOverview.tscn"), null, "farm_overview")
 
 		3:
 			UIManager.close()
 			UIManager.open(preload("res://scn/UI/PlayerProfile.tscn"), null, "profile")
 
 		4:
-			Dbg.p("SHOP")
+			UIManager.open(preload("res://scn/UI/RelationshipUI.tscn"), null, "relationships")
+			UIManager.current_ui.opened_from_menu = true
 
 		5:
 			logout()

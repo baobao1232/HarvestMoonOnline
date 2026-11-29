@@ -1,6 +1,6 @@
 extends Control
 
-const EQUIP_SCENE := preload("res://scn/UI/EquipUI.tscn")
+const EQUIP_SCENE := preload("res://scn/UI/InventoryUI.tscn")
 const TABS := ["Info", "Skills", "Relations"]
 const MAP_NAMES := {
 	"farm": "Nông trại", "forest": "Rừng", "town1": "Thị trấn 1",
@@ -73,6 +73,9 @@ func _set_meter(key: String, amount: int, maximum: int):
 
 
 func _select_tab(index: int):
+	if index == 2:
+		UIManager.open(preload("res://scn/UI/RelationshipUI.tscn"), null, "relationships")
+		return
 	overview.visible = index == 0
 	var message := board.get_node("EmptyPage") as Label
 	message.visible = index != 0
@@ -125,4 +128,4 @@ func _process(_delta):
 
 
 func _open_equipment():
-	UIManager.open(EQUIP_SCENE, null, "equip")
+	UIManager.open(EQUIP_SCENE, null, "inventory")

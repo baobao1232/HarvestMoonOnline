@@ -43,7 +43,7 @@ z_index = 1
 y_sort_enabled = true
 
 [node name="Jeff_counter" type="Marker2D" parent="YSort" unique_id=423166403]
-position = Vector2(228, 346)
+position = Vector2(236, 355)
 
 [node name="Supermarket_enter" type="Marker2D" parent="YSort" unique_id=693873735]
 position = Vector2(142, 582)
@@ -52,7 +52,7 @@ position = Vector2(142, 582)
 position = Vector2(94, 166)
 
 [node name="Jeff_backroom" type="Marker2D" parent="YSort" unique_id=2138984664]
-position = Vector2(174, 158)
+position = Vector2(174, 172)
 
 [node name="Tuong1" type="StaticBody2D" parent="YSort" unique_id=811373019]
 z_index = 1

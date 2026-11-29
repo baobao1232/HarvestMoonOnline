@@ -1,0 +1,110 @@
+[gd_scene format=3 uid="uid://ct0tssghdmtyo"]
+
+[ext_resource type="Texture2D" uid="uid://5nytd6f2ilvd" path="res://Assest/UI/loading.png" id="1_6a6r3"]
+[ext_resource type="Texture2D" uid="uid://bo3nc2ha6akby" path="res://Assest/UI/logo.png" id="2_1sfnw"]
+
+[sub_resource type="StyleBoxFlat" id="track"]
+bg_color = Color(0.17, 0.13, 0.09, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.78, 0.59, 0.34, 1)
+
+[sub_resource type="StyleBoxFlat" id="fill"]
+bg_color = Color(0.62, 0.74, 0.34, 1)
+
+[node name="LoadingScreen" type="CanvasLayer" unique_id=157240269]
+layer = 100
+
+[node name="Screen" type="Control" parent="." unique_id=1066890834]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Base" type="ColorRect" parent="Screen" unique_id=992905636]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16, 0.22, 0.16, 1)
+
+[node name="Background" type="TextureRect" parent="Screen" unique_id=1531690812]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("1_6a6r3")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Logo" type="TextureRect" parent="Screen" unique_id=1703275376]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -383.0
+offset_top = 96.0
+offset_right = -3.0
+offset_bottom = 208.0
+grow_horizontal = 2
+scale = Vector2(2, 2)
+mouse_filter = 2
+texture = ExtResource("2_1sfnw")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Footer" type="Control" parent="Screen" unique_id=1985128321]
+anchors_preset = 0
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -290.0
+offset_top = -150.0
+offset_right = 290.0
+offset_bottom = -48.0
+mouse_filter = 2
+
+[node name="Status" type="Label" parent="Screen/Footer" unique_id=1456086338]
+layout_mode = 0
+offset_right = 580.0
+offset_bottom = 48.0
+theme_override_colors/font_color = Color(1, 0.92, 0.74, 1)
+theme_override_colors/font_outline_color = Color(0.14, 0.09, 0.04, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+text = "Đang tải bản đồ…"
+horizontal_alignment = 1
+
+[node name="TrackArt" type="TextureRect" parent="Screen/Footer" unique_id=1181527664]
+layout_mode = 0
+offset_top = 52.0
+offset_right = 580.0
+offset_bottom = 88.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Progress" type="ProgressBar" parent="Screen/Footer" unique_id=110363924]
+layout_mode = 0
+offset_top = 52.0
+offset_right = 580.0
+offset_bottom = 88.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("track")
+theme_override_styles/fill = SubResource("fill")
+show_percentage = false
+indeterminate = true
+editor_preview_indeterminate = false
+
+[node name="FillArt" type="TextureProgressBar" parent="Screen/Footer" unique_id=1530048717]
+visible = false
+layout_mode = 0
+offset_left = 4.0
+offset_top = 56.0
+offset_right = 576.0
+offset_bottom = 84.0
+mouse_filter = 2
+nine_patch_stretch = true

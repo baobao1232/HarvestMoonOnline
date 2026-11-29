@@ -1,0 +1,471 @@
+[gd_scene format=3 uid="uid://dkea5rjcmv14q"]
+
+[ext_resource type="Script" uid="uid://c5k563rlio6dy" path="res://scripts/UI/hud_status.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="wood"]
+bg_color = Color(0.53, 0.29, 0.13, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.3, 0.16, 0.07, 1)
+
+[sub_resource type="StyleBoxFlat" id="paper"]
+bg_color = Color(0.99, 0.89, 0.65, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.3, 0.16, 0.07, 1)
+
+[sub_resource type="StyleBoxFlat" id="track"]
+bg_color = Color(0.25, 0.15, 0.1, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.3, 0.16, 0.07, 1)
+
+[sub_resource type="StyleBoxFlat" id="hp"]
+bg_color = Color(0.85, 0.22, 0.25, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.3, 0.16, 0.07, 1)
+
+[sub_resource type="StyleBoxFlat" id="energy"]
+bg_color = Color(0.4, 0.67, 0.2, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.3, 0.16, 0.07, 1)
+
+[node name="HudStatus" type="Control" unique_id=143678426]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="PlayerPanel" type="Control" parent="." unique_id=282760715]
+anchors_preset = 0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 542.0
+offset_bottom = 176.0
+scale = Vector2(0.64, 0.64)
+mouse_filter = 2
+
+[node name="DefaultFrame" type="Panel" parent="PlayerPanel" unique_id=1312601316]
+layout_mode = 0
+offset_right = 530.0
+offset_bottom = 164.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("wood")
+
+[node name="DefaultPaper" type="Panel" parent="PlayerPanel" unique_id=1827616674]
+layout_mode = 0
+offset_left = 7.0
+offset_top = 7.0
+offset_right = 523.0
+offset_bottom = 157.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("paper")
+
+[node name="Frame" type="TextureRect" parent="PlayerPanel" unique_id=1555601242]
+layout_mode = 0
+offset_right = 530.0
+offset_bottom = 164.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="PortraitPanel" type="Panel" parent="PlayerPanel" unique_id=1581006559]
+layout_mode = 0
+offset_left = 15.0
+offset_top = 19.3125
+offset_right = 144.0
+offset_bottom = 146.3125
+mouse_filter = 2
+theme_override_styles/panel = SubResource("paper")
+
+[node name="PortraitBackground" type="TextureRect" parent="PlayerPanel" unique_id=1521196118]
+layout_mode = 0
+offset_left = 14.999996
+offset_top = 17.75
+offset_right = 144.0
+offset_bottom = 144.75
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Portrait" type="TextureRect" parent="PlayerPanel/PortraitBackground" unique_id=1635065788]
+layout_mode = 0
+offset_left = 9.000004
+offset_top = 10.375
+offset_right = 120.0
+offset_bottom = 124.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DefaultNameplate" type="Panel" parent="PlayerPanel" unique_id=483000212]
+layout_mode = 0
+offset_left = 151.0
+offset_top = 6.0
+offset_right = 388.0
+offset_bottom = 51.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("paper")
+
+[node name="Nameplate" type="TextureRect" parent="PlayerPanel" unique_id=1147048642]
+layout_mode = 0
+offset_left = 151.0
+offset_top = 6.0
+offset_right = 388.0
+offset_bottom = 51.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="PlayerName" type="Label" parent="PlayerPanel" unique_id=1577629686]
+layout_mode = 0
+offset_left = 163.0
+offset_top = 6.0
+offset_right = 380.0
+offset_bottom = 51.0
+theme_override_colors/font_color = Color(0.23, 0.11, 0.04, 1)
+theme_override_font_sizes/font_size = 29
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="HealthIcon" type="TextureRect" parent="PlayerPanel" unique_id=59137662]
+layout_mode = 0
+offset_left = 151.0
+offset_top = 66.0
+offset_right = 181.0
+offset_bottom = 99.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HealthSymbol" type="Label" parent="PlayerPanel" unique_id=2051546105]
+layout_mode = 0
+offset_left = 151.0
+offset_top = 66.0
+offset_right = 181.0
+offset_bottom = 99.0
+theme_override_colors/font_color = Color(0.23, 0.11, 0.04, 1)
+theme_override_font_sizes/font_size = 24
+text = "♥"
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="HealthTitle" type="Label" parent="PlayerPanel" unique_id=1192172470]
+layout_mode = 0
+offset_left = 184.0
+offset_top = 66.0
+offset_right = 329.46875
+offset_bottom = 154.0
+scale = Vector2(0.4, 0.4)
+theme_override_colors/font_color = Color(0.23, 0.11, 0.04, 1)
+theme_override_font_sizes/font_size = 64
+text = "Máu"
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="HealthBar" type="ProgressBar" parent="PlayerPanel" unique_id=1800547846]
+layout_mode = 0
+offset_left = 306.0
+offset_top = 68.0
+offset_right = 513.0
+offset_bottom = 97.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("track")
+theme_override_styles/fill = SubResource("hp")
+show_percentage = false
+
+[node name="HealthArt" type="TextureProgressBar" parent="PlayerPanel" unique_id=2101093701]
+visible = false
+layout_mode = 0
+offset_left = 306.0
+offset_top = 68.0
+offset_right = 513.0
+offset_bottom = 97.0
+mouse_filter = 2
+nine_patch_stretch = true
+
+[node name="HealthValue" type="Label" parent="PlayerPanel" unique_id=752083298]
+layout_mode = 0
+offset_left = 306.0
+offset_top = 68.0
+offset_right = 513.0
+offset_bottom = 97.0
+theme_override_colors/font_color = Color(1, 1, 0.92, 1)
+theme_override_font_sizes/font_size = 17
+text = "—"
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="EnergyIcon" type="TextureRect" parent="PlayerPanel" unique_id=723007474]
+layout_mode = 0
+offset_left = 151.0
+offset_top = 111.0
+offset_right = 181.0
+offset_bottom = 144.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="EnergySymbol" type="Label" parent="PlayerPanel" unique_id=1188379496]
+layout_mode = 0
+offset_left = 151.0
+offset_top = 111.0
+offset_right = 181.0
+offset_bottom = 144.0
+theme_override_colors/font_color = Color(0.23, 0.11, 0.04, 1)
+theme_override_font_sizes/font_size = 24
+text = "⚡"
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="EnergyTitle" type="Label" parent="PlayerPanel" unique_id=529128934]
+layout_mode = 0
+offset_left = 184.0
+offset_top = 111.0
+offset_right = 567.75
+offset_bottom = 199.0
+scale = Vector2(0.4, 0.4)
+theme_override_colors/font_color = Color(0.23, 0.11, 0.04, 1)
+theme_override_font_sizes/font_size = 64
+text = "Thể lực"
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="EnergyBar" type="ProgressBar" parent="PlayerPanel" unique_id=594421980]
+layout_mode = 0
+offset_left = 306.0
+offset_top = 113.0
+offset_right = 513.0
+offset_bottom = 142.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("track")
+theme_override_styles/fill = SubResource("energy")
+show_percentage = false
+
+[node name="EnergyArt" type="TextureProgressBar" parent="PlayerPanel" unique_id=230179168]
+visible = false
+layout_mode = 0
+offset_left = 306.0
+offset_top = 113.0
+offset_right = 513.0
+offset_bottom = 142.0
+mouse_filter = 2
+nine_patch_stretch = true
+
+[node name="EnergyValue" type="Label" parent="PlayerPanel" unique_id=2008052793]
+layout_mode = 0
+offset_left = 306.0
+offset_top = 113.0
+offset_right = 513.0
+offset_bottom = 142.0
+theme_override_colors/font_color = Color(1, 1, 0.92, 1)
+theme_override_font_sizes/font_size = 17
+text = "—"
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="CalendarPanel" type="Control" parent="." unique_id=953583529]
+anchors_preset = 0
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -456.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = 176.0
+scale = Vector2(0.64, 0.64)
+pivot_offset = Vector2(444, 0)
+mouse_filter = 2
+
+[node name="DefaultFrame" type="Panel" parent="CalendarPanel" unique_id=17876086]
+layout_mode = 0
+offset_right = 444.0
+offset_bottom = 164.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("wood")
+
+[node name="DefaultPaper" type="Panel" parent="CalendarPanel" unique_id=1952748280]
+layout_mode = 0
+offset_left = 7.0
+offset_top = 7.0
+offset_right = 437.0
+offset_bottom = 157.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("paper")
+
+[node name="Frame" type="TextureRect" parent="CalendarPanel" unique_id=1990876912]
+layout_mode = 0
+offset_right = 444.0
+offset_bottom = 164.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="ClockPaper" type="Panel" parent="CalendarPanel" unique_id=353429416]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 13.0
+offset_right = 212.0
+offset_bottom = 79.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("paper")
+
+[node name="ClockArt" type="TextureRect" parent="CalendarPanel" unique_id=2128156675]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 13.0
+offset_right = 212.0
+offset_bottom = 79.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Clock" type="Label" parent="CalendarPanel" unique_id=258795990]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 13.0
+offset_right = 212.0
+offset_bottom = 79.0
+theme_override_colors/font_color = Color(0.23, 0.11, 0.04, 1)
+theme_override_font_sizes/font_size = 35
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="WeatherPaper" type="Panel" parent="CalendarPanel" unique_id=217540431]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 13.0
+offset_right = 430.0
+offset_bottom = 79.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("paper")
+
+[node name="WeatherArt" type="TextureRect" parent="CalendarPanel" unique_id=530389110]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 13.0
+offset_right = 430.0
+offset_bottom = 79.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Weather" type="Label" parent="CalendarPanel" unique_id=604113232]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 13.0
+offset_right = 430.0
+offset_bottom = 79.0
+theme_override_colors/font_color = Color(0.23, 0.11, 0.04, 1)
+theme_override_font_sizes/font_size = 21
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="DayPaper" type="Panel" parent="CalendarPanel" unique_id=366272044]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 85.0
+offset_right = 212.0
+offset_bottom = 149.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("paper")
+
+[node name="DayArt" type="TextureRect" parent="CalendarPanel" unique_id=1998108412]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 85.0
+offset_right = 212.0
+offset_bottom = 149.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Day" type="Label" parent="CalendarPanel" unique_id=1340734421]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 85.0
+offset_right = 212.0
+offset_bottom = 149.0
+theme_override_colors/font_color = Color(0.23, 0.11, 0.04, 1)
+theme_override_font_sizes/font_size = 25
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="SeasonPaper" type="Panel" parent="CalendarPanel" unique_id=174257856]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 85.0
+offset_right = 430.0
+offset_bottom = 115.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("paper")
+
+[node name="SeasonArt" type="TextureRect" parent="CalendarPanel" unique_id=2014703828]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 85.0
+offset_right = 430.0
+offset_bottom = 115.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Season" type="Label" parent="CalendarPanel" unique_id=1871543382]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 85.0
+offset_right = 430.0
+offset_bottom = 115.0
+theme_override_colors/font_color = Color(0.23, 0.11, 0.04, 1)
+theme_override_font_sizes/font_size = 21
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="YearPaper" type="Panel" parent="CalendarPanel" unique_id=1979288855]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 119.0
+offset_right = 430.0
+offset_bottom = 149.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("paper")
+
+[node name="YearArt" type="TextureRect" parent="CalendarPanel" unique_id=414656218]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 119.0
+offset_right = 430.0
+offset_bottom = 149.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Year" type="Label" parent="CalendarPanel" unique_id=17650709]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 119.0
+offset_right = 430.0
+offset_bottom = 149.0
+theme_override_colors/font_color = Color(0.23, 0.11, 0.04, 1)
+theme_override_font_sizes/font_size = 21
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="WeatherDefault" type="TextureRect" parent="CalendarPanel" unique_id=1788001163]
+visible = false
+layout_mode = 0
+mouse_filter = 2

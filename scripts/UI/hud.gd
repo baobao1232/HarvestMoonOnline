@@ -73,6 +73,8 @@ func _ready():
 # PROCESS
 # ===============================
 func _process(delta):
+	if Client.changing_map:
+		return
 
 	# ===============================
 	# LOCK CURSOR
