@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[node name="FarmTarget" type="Polygon2D"]
+color = Color(0.4, 1, 0.3, 0.23)
+polygon = PackedVector2Array(1, 1, 15, 1, 15, 15, 1, 15)
+
+[node name="Border" type="Line2D" parent="."]
+points = PackedVector2Array(1, 1, 15, 1, 15, 15, 1, 15, 1, 1)
+width = 1.0
+default_color = Color(0.65, 1, 0.35, 0.9)

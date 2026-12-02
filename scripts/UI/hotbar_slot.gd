@@ -90,6 +90,11 @@ func _update_amount():
 			amount_label.visible = false
 		return
 	
+	if item.tool_type == ItemData.ToolType.WATERING_CAN and Server.player_data != null:
+		var state: Dictionary = Server.player_data.farm.get("tools", {})
+		amount_label.visible = true
+		amount_label.text = "%d/%d" % [int(state.get("water", 30)), int(state.get("capacity", 30))]
+		return
 	if amount <= 1:
 		if amount_label:
 			amount_label.visible = false

@@ -234,7 +234,7 @@ func _command(line: String):
 		"help":
 			_sys("/clear  - xoá khung chat")
 			_sys("/stuck  - thoát khi bị kẹt")
-			_sys("/shop  - mở cửa hàng Jeff để test giao diện")
+			_sys("/shop <tên NPC>  - mở shop để test (ví dụ /shop Jeff hoặc /shop Saibara)")
 			if Server.is_admin:
 				_sys("/give <item_id> [số lượng]  - nhận vật phẩm")
 				_sys("/items  - xem danh sách item_id")
@@ -243,9 +243,20 @@ func _command(line: String):
 				_sys("/tp <spawn>  - tới marker trong map hiện tại")
 				_sys("/tele <npc>  - dịch chuyển tới chỗ NPC")
 				_sys("/time <giờ> [phút]  - đặt giờ (hoặc: sang, trua, chieu, toi, khuya)")
+		"crystals":
+			if not Server.is_admin:
+				_err("Bạn không có quyền dùng lệnh này.")
+			elif parts.size() != 2 or not parts[1].is_valid_int() or int(parts[1]) < 1 or int(parts[1]) > 100000:
+				_err("Dùng: /crystals <số lượng từ 1 đến 100000>")
+			else:
+				Server.api("grant_crystals", {"amount": int(parts[1])}, func(result):
+					if result.get("ok", false):
+						_sys("Số dư: %d pha lê." % int(result.crystals))
+					else:
+						_err(str(result.get("msg", "Không thể cấp pha lê.")))
+				)
 		"shop":
-			UIManager.open(preload("res://scn/UI/JeffShop.tscn"), null, "jeff_shop_preview")
-			UIManager.current_ui.start_preview()
+			_cmd_shop(parts)
 		"stuck":
 			_cmd_stuck()
 		"tele":
@@ -275,6 +286,26 @@ func _command(line: String):
 			_cmd_time(parts)
 		_:
 			_err("Lệnh không tồn tại: /" + cmd + "  (gõ /help)")
+
+
+func _cmd_shop(parts: PackedStringArray):
+	if parts.size() < 2:
+		_err("Dùng: /shop <tên NPC> (ví dụ /shop Jeff hoặc /shop Saibara)")
+		return
+
+	var shop_name := " ".join(parts.slice(1))
+	match shop_name.to_lower():
+		"jeff":
+			UIManager.open(preload("res://scn/UI/JeffShop.tscn"), null, "jeff_shop_preview")
+			UIManager.current_ui.start_preview()
+		"lilla":
+			UIManager.open(preload("res://scn/UI/LillaShop.tscn"), null, "lilla_shop_preview")
+		"barley":
+			UIManager.open(preload("res://scn/UI/BarleyShop.tscn"), null, "barley_shop_preview")
+		"saibara":
+			UIManager.open(preload("res://scn/UI/SaibaraShop.tscn"), null, "saibara_shop_preview")
+		_:
+			_err("Chưa có cửa hàng của " + shop_name)
 
 
 func _cmd_give(parts: PackedStringArray):

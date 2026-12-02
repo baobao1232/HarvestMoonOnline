@@ -24,6 +24,7 @@ var _details: Label
 var _status: Label
 var _icon: TextureRect
 var _action: Button
+var _close_button: Button
 var _controls: Array[Control] = []
 var _board: PanelContainer
 
@@ -33,8 +34,9 @@ func _ready():
 	Net.jeff_shop_permit.connect(_on_permit)
 	Net.room_view_cleared.connect(_close)
 	Net.connection_lost.connect(_close)
-	resized.connect(_layout)
-	_layout()
+	get_viewport().size_changed.connect(_queue_layout)
+	_board.minimum_size_changed.connect(_queue_layout)
+	_queue_layout()
 	_load_live_catalog.call_deferred()
 
 
@@ -48,7 +50,7 @@ func start_preview():
 	_catalog = PREVIEW_CATALOG
 	for id in ItemDb.items:
 		_prices[id] = ItemDb.items[id].price
-	_status.text = "Chế độ test giao diện"
+	_set_status("Chế độ test giao diện")
 	_refresh()
 
 
@@ -91,6 +93,7 @@ func _build():
 		_button(sidebar, category, _set_filter.bind(index))
 	_list = ItemList.new()
 	_list.custom_minimum_size = Vector2(410, 310)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.fixed_icon_size = Vector2i(31, 31)
 	_list.allow_reselect = true
 	_list.add_theme_color_override("font_color", Color("#472b18"))
@@ -112,25 +115,40 @@ func _build():
 	_details = _label(details, "", 17)
 	_details.custom_minimum_size = Vector2(235, 126)
 	_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_details.max_lines_visible = 7
+	_details.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var amounts := HBoxContainer.new()
 	details.add_child(amounts)
 	_button(amounts, "−", _change_amount.bind(-1))
 	_button(amounts, "+", _change_amount.bind(1))
 	_action = _button(details, "Mua", _submit)
-	_status = _label(column, "", 16)
-	_button(column, "Đóng", _close)
+	_status = _label(details, "", 16)
+	_status.custom_minimum_size = Vector2(235, 44)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.max_lines_visible = 2
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var footer := HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(footer)
+	_close_button = _button(footer, "Đóng", _close)
+	_close_button.custom_minimum_size = Vector2(124, 36)
 	_list.grab_focus()
 	_refresh()
 
 
+func _queue_layout():
+	_layout.call_deferred()
+
+
 func _layout():
-	var target := Vector2(885, 500)
-	var ratio := minf(1, minf(size.x / target.x, size.y / target.y))
-	_board.scale = Vector2.ONE * ratio
-	_board.size = target
-	_board.position = (size - target * ratio) * 0.5
-	$BoardArt.position = _board.position
-	$BoardArt.size = target * ratio
+	if not is_inside_tree():
+		return
+	var frame := UIManager.menu_frame(get_viewport_rect().size)
+	_board.size = UIManager.SHOP_PANEL_SIZE
+	_board.scale = frame.size / _board.size
+	_board.position = frame.position
+	$BoardArt.position = frame.position
+	$BoardArt.size = frame.size
 
 
 func _label(parent: Control, value: String, font_size: int) -> Label:
@@ -232,9 +250,19 @@ func _change_amount(change: int):
 	_show_details()
 
 
+func _wallet() -> int:
+	var data = Server.player_data if Server.player_data != null else SaveManager.player
+	return int(data.gold) if data != null else -1
+
+
+func _set_status(message: String, failed := false):
+	_status.text = message
+	_status.add_theme_color_override("font_color", Color("#9b2419") if failed else Color("#472b18"))
+
+
 func _show_details():
-	var data = SaveManager.player
-	_money.text = "%d G" % data.gold if data != null else "— G"
+	var gold := _wallet()
+	_money.text = "%d G" % gold if gold >= 0 else "— G"
 	_action.text = "Mua" if _buy else "Bán"
 	_action.disabled = _entries.is_empty() or not _pending.is_empty()
 	if _entries.is_empty():
@@ -254,8 +282,13 @@ func _submit():
 	if _action.disabled:
 		return
 	var entry := _entries[_index]
+	var total: int = _amount * entry.price
+	var gold := _wallet()
+	if _buy and gold >= 0 and total > gold:
+		_set_status("Mua thất bại. Thiếu %d G." % (total - gold), true)
+		return
 	if _preview:
-		_status.text = "Test %s ×%d — %d G" % ["mua" if _buy else "bán", _amount, _amount * entry.price]
+		_set_status("Test %s ×%d — %d G" % ["mua" if _buy else "bán", _amount, total])
 		return
 	_order = {"item": entry.id, "slot": entry.slot, "amount": _amount}
 	_request_shop("jeff_buy" if _buy else "jeff_sell")
@@ -266,7 +299,7 @@ func _request_shop(action: String):
 		return
 	_pending = action
 	_request = Time.get_ticks_usec()
-	_status.text = "Đang xử lý…"
+	_set_status("Đang xử lý…")
 	_show_details()
 	Net.ask_jeff_shop(_request)
 	get_tree().create_timer(3.0).timeout.connect(_permit_timeout.bind(_request))
@@ -275,7 +308,8 @@ func _request_shop(action: String):
 func _permit_timeout(request: int):
 	if request == _request:
 		_pending = ""
-		_status.text = "Chưa nhận được phản hồi từ quầy."
+		_request = 0
+		_set_status("Chưa nhận được phản hồi từ quầy.", true)
 		_show_details()
 
 
@@ -285,7 +319,7 @@ func _on_permit(request: int, permit: Dictionary):
 	_request = 0
 	if permit.is_empty():
 		_pending = ""
-		_status.text = "Jeff chưa mở quầy hoặc bạn đã ra khỏi quầy."
+		_set_status("Jeff chưa mở quầy hoặc bạn đã ra khỏi quầy.", true)
 		_show_details()
 		return
 	var action := _pending
@@ -300,9 +334,9 @@ func _on_result(result: Dictionary, action: String):
 	if result.get("ok", false):
 		_catalog = result.get("catalog", {})
 		_prices = result.get("sell_prices", {})
-		_status.text = {"jeff_list": "", "jeff_buy": "Đã mua vật phẩm.", "jeff_sell": "Đã bán vật phẩm."}[action]
+		_set_status({"jeff_list": "", "jeff_buy": "Đã mua vật phẩm.", "jeff_sell": "Đã bán vật phẩm."}[action])
 	else:
-		_status.text = result.get("msg", "Không giao dịch được.")
+		_set_status(result.get("msg", "Không giao dịch được."), true)
 	_refresh()
 
 

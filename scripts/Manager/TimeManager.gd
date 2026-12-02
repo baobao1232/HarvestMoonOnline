@@ -95,13 +95,12 @@ func sync_from_server():
 
 		clock_offset = float(json["now"]) + rtt * 0.5 - t1
 
-		var first := not synced
 		synced = true
 
 		Dbg.p("⏰ TIME SYNCED | offset:", clock_offset)
 
-		if first:
-			time_synced.emit()
+		update_time(int(maxf(0.0, server_now() - server_epoch) / real_seconds_per_game_minute))
+		time_synced.emit()
 
 		# đồng bộ lại định kỳ cho khỏi lệch đồng hồ
 		get_tree().create_timer(RESYNC_INTERVAL).timeout.connect(sync_from_server)
@@ -129,7 +128,7 @@ func _process(_delta):
 		return
 
 	var elapsed := maxf(0.0, server_now() - server_epoch) * debug_speed + dev_shift
-	update_time(int(elapsed / real_seconds_per_game_minute))	
+	update_time(int(maxf(0.0, elapsed) / real_seconds_per_game_minute))	
 	
 	_dbg -= _delta
 	if _dbg <= 0:
@@ -158,9 +157,9 @@ func update_time(total_minutes: int):
 		emit_signal("time_changed", hour, minute)
 
 	# ===== QUA NGÀY (6:00 sáng) =====
-	if day != last_day:
+	if total_days != last_day:
 		var first_tick := (last_day == -1)
-		last_day = day
+		last_day = total_days
 
 		# lần đầu chỉ ghi nhớ ngày hiện tại, không tính là "qua ngày mới"
 		if not first_tick:

@@ -163,9 +163,20 @@ theme_override_styles/pressed = SubResource("Card")
 theme_override_colors/font_pressed_color = Color(0.27, 0.13, 0.05, 1)
 theme_override_font_sizes/font_size = 18
 toggle_mode = true
+[node name="Pets" type="Button" parent="Board"]
+offset_left = 28.0
+offset_top = 251.0
+offset_right = 185.0
+offset_bottom = 296.0
+text = "Thú cưng"
+theme_override_styles/normal = SubResource("Button")
+theme_override_styles/pressed = SubResource("Card")
+theme_override_colors/font_pressed_color = Color(0.27, 0.13, 0.05, 1)
+theme_override_font_sizes/font_size = 18
+toggle_mode = true
 [node name="FarmIllustration" type="TextureRect" parent="Board"]
 offset_left = 26.0
-offset_top = 259.0
+offset_top = 310.0
 offset_right = 187.0
 offset_bottom = 500.0
 mouse_filter = 2

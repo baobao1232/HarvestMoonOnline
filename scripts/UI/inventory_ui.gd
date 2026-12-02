@@ -16,6 +16,7 @@ const EQUIP_KEYS := {
 
 @export var slot_art: Texture2D
 @onready var board := $TextureRect
+var _info_tags: HBoxContainer
 var _filter := "All"
 var _focused: Control
 var _gear_controls := {}
@@ -70,6 +71,16 @@ func get_slot(index):
 # READY
 # ===============================
 func _ready():
+	_info_tags = HBoxContainer.new()
+	_info_tags.position = Vector2(98, 31)
+	_info_tags.add_theme_constant_override("separation", 4)
+	_info_tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_panel.add_child(_info_tags)
+	info_stack.get_parent().position.x = 385
+	info_stack.get_parent().size.x = 100
+	info_stack.size.x = 100
+	info_stack.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	info_stack.add_theme_font_size_override("font_size", 14)
 	slots = grid.get_children()
 	for i in slots.size():
 		slots[i].gui_input.connect(_on_slot_input.bind(i))
@@ -87,6 +98,7 @@ func _ready():
 		if duplicate != null:
 			duplicate.hide()
 	board.get_node("Close").pressed.connect(close_inventory)
+	board.get_node("Craft").pressed.connect(_open_crafting)
 	for key in EQUIP_KEYS.values() + ["accessory", "accessory2"]:
 		var button := board.get_node_or_null(key) as Button
 		if button != null:
@@ -167,9 +179,12 @@ func update_selector():
 func _position_selector():
 	if not is_instance_valid(_focused):
 		return
-	var rect := _focused.get_global_rect()
-	selector.size = rect.size + Vector2(4, 4)
-	selector.global_position = rect.position - Vector2(2, 2)
+	var rect := _focused.get_global_rect().grow(2)
+	var inverse: Transform2D = board.get_global_transform().affine_inverse()
+	var corner_scale: float = minf(rect.size.x, rect.size.y) / selector.texture.get_width()
+	selector.scale = inverse.basis_xform(Vector2.ONE * corner_scale).abs()
+	selector.size = rect.size / corner_scale
+	selector.global_position = rect.position
 
 
 func _on_slot_input(event: InputEvent, index: int):
@@ -426,6 +441,9 @@ func handle_action():
 
 		# ===== SELECT → MỞ MENU =====
 		if mode == "select":
+			if _focused == board.get_node("Craft"):
+				_open_crafting()
+				return
 			if _focused == board.get_node("Close"):
 				close_inventory()
 				return
@@ -562,6 +580,7 @@ func move_grid(dir: Vector2):
 	for plate in _display_slots:
 		candidates.append(plate)
 	candidates.append(board.get_node("Close"))
+	candidates.append(board.get_node("Craft"))
 
 	# Going up from the first bag row always enters the filter row.
 	var slot_position := _shown_slots.find(slots.find(_focused))
@@ -633,12 +652,16 @@ func move_action(dir: Vector2):
 # ===============================
 # INFO PANEL
 # ===============================
+func _update_info_tags(item: ItemData):
+	preload("res://scripts/UI/item_tag_factory.gd").refresh(_info_tags, item)
+
 func show_info(data):
 
 	info_panel.show()
 	info_panel.get_node("Preview").texture = data.item.icon if data != null else null
 
 	if data == null:
+		_update_info_tags(null)
 		info_name.text = ""
 		info_desc.text = ""
 		info_stack.get_parent().hide()
@@ -648,13 +671,21 @@ func show_info(data):
 	var amount : int = int(data["amount"])  # 🔥 FIX
 
 	info_name.text = item.name
+	_update_info_tags(item)
 	info_desc.text = item.description
+	if item.tool_type == ItemData.ToolType.WATERING_CAN and Server.player_data != null:
+		var state: Dictionary = Server.player_data.farm.get("tools", {})
+		info_desc.text += "\nLượng nước: %d/%d" % [int(state.get("water", 30)), int(state.get("capacity", 30))]
 
 	if item.max_stack > 1:
 		info_stack.text = "Số lượng: %d" % amount
 		info_stack.get_parent().show()
 	else:
 		info_stack.get_parent().hide()
+
+func _open_crafting():
+	UIManager.open(load("res://scn/UI/Crafting.tscn"), null, "crafting")
+
 
 func close_inventory():
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bsq25tfe3gvdn"
-path="res://.godot/imported/CoiXoayNuoc.png-48c2ba5fbaa3f31e5e79a713258c0e8c.ctex"
+uid="uid://0itybs1t2f5p"
+path="res://.godot/imported/hoaxuanvang2.png-9c433a2f2cfe344984a16cfcdce88b2e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assest/Buildings/CoiXoayNuoc.png"
-dest_files=["res://.godot/imported/CoiXoayNuoc.png-48c2ba5fbaa3f31e5e79a713258c0e8c.ctex"]
+source_file="res://Assest/Crops/caytrong/hoaxuanvang/hoaxuanvang2.png"
+dest_files=["res://.godot/imported/hoaxuanvang2.png-9c433a2f2cfe344984a16cfcdce88b2e.ctex"]
 
 [params]
 

@@ -143,3 +143,30 @@ func _apply(e):
 
 func apply_remote_equipment(gear: Dictionary):
 	preload("res://scripts/Players/equipment_visual.gd").apply(self, gear)
+
+
+var _remote_pet: CharacterBody2D
+
+
+func apply_pet_snapshot(state: Vector3, pet_name := "Chihuahua"):
+	if not state.is_finite():
+		_remove_remote_pet()
+		return
+	if not is_instance_valid(_remote_pet):
+		_remote_pet = preload("res://scripts/Players/chihuahua.gd").new()
+		_remote_pet.name = "RemoteChihuahua"
+		_remote_pet.companion_owner = self
+		_remote_pet.remote_replica = true
+		_remote_pet.remote_owner_name = name_label.text
+		get_parent().add_child(_remote_pet)
+		if not tree_exiting.is_connected(_remove_remote_pet):
+			tree_exiting.connect(_remove_remote_pet)
+	_remote_pet.set_display_name(pet_name)
+	_remote_pet.apply_snapshot(state)
+
+
+func _remove_remote_pet():
+	if is_instance_valid(_remote_pet):
+		_remote_pet.hide()
+		_remote_pet.queue_free()
+	_remote_pet = null

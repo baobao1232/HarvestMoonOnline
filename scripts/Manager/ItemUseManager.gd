@@ -43,8 +43,15 @@ static func use_item(player, item, _slot = null):
 
 		# ----- BÌNH TƯỚI -----
 		elif t == ItemData.ToolType.WATERING_CAN:
+			if is_pond_target(player, pos):
+				player.play_use_anim(item)
+				Server.api("refill_water", {"x": pos.x, "y": pos.y}, func(r):
+					if r.get("ok", false) and is_instance_valid(UIManager.hud):
+						UIManager.hud.show_farm_notice("Đã lấy đầy nước")
+				)
+				return
 			var tile = FarmManager.get_tile(pos)
-			if tile == null:
+			if tile == null or tile.is_watered:
 				return
 			if tile.has_seed and tile.crop_data != null \
 			and tile.growth_stage >= tile.crop_data.crop_textures.size() - 2:
@@ -128,7 +135,7 @@ static func get_front_position(player):
 
 # ===============================
 # PLANT TARGETS: ô đất 3x3 quanh player chưa có cây
-# (server kiểm tra lại, và trừ 1 hạt mỗi ô)
+# (server kiểm tra lại, trừ 1 túi hạt cho vùng 3x3)
 # ===============================
 static func plant_targets(player) -> Array:
 
@@ -163,3 +170,13 @@ static func can_farm_at(player, pos):
 	# vùng BaiDat: x 269 → 964, y 171 → 580
 	var area := Rect2(269, 171, 695, 409)
 	return area.has_point(pos + Vector2(8, 8))
+
+
+static func is_pond_target(player, pos: Vector2) -> bool:
+	var scene = player.get_tree().current_scene
+	if scene == null or scene.scene_file_path != "res://scn/Maps/farm.tscn":
+		return false
+	var pond = scene.get_node_or_null("Collision/AoNuoc/CollisionPolygon2D")
+	if pond == null:
+		return false
+	return Geometry2D.is_point_in_polygon(pond.to_local(pos + Vector2(8, 8)), pond.polygon) and not Geometry2D.is_point_in_polygon(pond.to_local(player.global_position), pond.polygon)

@@ -51,6 +51,8 @@ enum ToolType { NONE, HOE, AXE, PICKAXE, WATERING_CAN, SICKLE, HAMMER }
 @export var harvest_item : ItemData                 # item thu hoạch
 @export var regrow : bool = false
 @export var regrow_days : int = 0
+@export var wither_days : int = 3
+@export var seasons : Array[int] = [0, 1, 2, 3] # 0 xuân, 1 hè, 2 thu, 3 đông
 
 # ===============================
 # EQUIP LAYER (sheet vẽ lên nhân vật, cùng bố cục với sheet gốc của player)

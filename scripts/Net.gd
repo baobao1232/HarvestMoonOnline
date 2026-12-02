@@ -5,7 +5,7 @@ extends Node
 # Client nhận vé ENet từ API sau khi đăng nhập.
 
 signal remote_joined(id, data)          # data: name, map, pos, has_pos, anim
-signal remote_state(id, pos, anim, ts, item)
+signal remote_state(id, pos, anim, ts, item, pet, pet_name)
 signal remote_left(id)
 signal remote_equipment(id, gear)
 var _visible_equipment := {}
@@ -32,6 +32,8 @@ var _rooms := {}
 var _visible_peers := {}
 var _door_cache := {}
 var _used_tickets := {}
+var _latest_login := {}
+signal session_replaced
 var _idle_farm_doors := {}
 var _auth_secret := PackedByteArray()
 var _ticket := ""
@@ -142,10 +144,10 @@ func _on_peer_connected(id: int):
 	)
 
 
-func send_state(pos: Vector2, anim: String, item: String = ""):
+func send_state(pos: Vector2, anim: String, item: String = "", pet := Vector3.INF, pet_name := "Chihuahua"):
 	if online and not Client.changing_map:
 		var ts := Engine.get_physics_frames() * 1000.0 / Engine.physics_ticks_per_second
-		srv_state.rpc_id(1, _map_revision, pos, anim, ts, item)
+		srv_state.rpc_id(1, _map_revision, pos, anim, ts, item, pet, pet_name)
 
 
 func send_map(map: String):
@@ -208,6 +210,7 @@ func _enter_room(id: int, map: String, revision: int):
 	player.pos = Vector2.ZERO
 	player.anim = "idle_down"
 	player.item = ""
+	player.pet = Vector3.INF
 	player.ts = 0.0
 	var members: Dictionary = _rooms.get_or_add(room, {})
 	for pid in members:
@@ -221,7 +224,7 @@ func _public_state(player: Dictionary) -> Dictionary:
 	return {
 		"name": player.name, "map": player.map, "revision": player.revision,
 		"pos": player.pos, "has_pos": player.has_pos, "anim": player.anim,
-		"item": player.item, "ts": player.ts, "gear": player.get("gear", {})
+		"item": player.item, "pet": player.pet, "pet_name": player.get("pet_name", "Chihuahua"), "ts": player.ts, "gear": player.get("gear", {})
 	}
 
 
@@ -266,13 +269,36 @@ func srv_register(ticket: String, map: String, revision: int):
 		(multiplayer.multiplayer_peer as ENetMultiplayerPeer).disconnect_peer(id)
 		return
 
+	var generation := int(identity.get("generation", 0))
+	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if generation <= 0 or generation < int(_latest_login.get(identity.sub, 0)):
+		_reject_replaced_peer(transport, id)
+		return
+	_latest_login[identity.sub] = generation
 	for pid in players.keys():
 		if players[pid].character_id == identity.sub:
+			_reject_replaced_peer(transport, pid)
 			_on_peer_disconnected(pid)
-			(multiplayer.multiplayer_peer as ENetMultiplayerPeer).disconnect_peer(pid)
 	players[id] = {"name": identity.name, "character_id": identity.sub, "room": "", "revision": -1}
 	cl_registered.rpc_id(id, revision)
 	_enter_room(id, map, revision)
+
+
+func _reject_replaced_peer(transport: ENetMultiplayerPeer, id: int):
+	cl_session_replaced.rpc_id(id)
+	var connection := transport.get_peer(id)
+	# Give ENet time to deliver the reliable notice before closing the transport.
+	get_tree().create_timer(0.8).timeout.connect(func():
+		if multiplayer.multiplayer_peer == transport and id in multiplayer.get_peers() and transport.get_peer(id) == connection:
+			transport.disconnect_peer(id)
+	)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_session_replaced():
+	online = false
+	_connecting = false
+	session_replaced.emit()
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -288,7 +314,7 @@ func cl_registered(revision: int):
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func srv_state(revision: int, pos: Vector2, anim: String, ts: float, item: String):
+func srv_state(revision: int, pos: Vector2, anim: String, ts: float, item: String, pet: Vector3, pet_name: String):
 	if not is_server:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -301,12 +327,14 @@ func srv_state(revision: int, pos: Vector2, anim: String, ts: float, item: Strin
 	player.pos = pos
 	player.anim = anim
 	player.item = item
+	player.pet_name = pet_name.substr(0, 20).replace("\n", "").replace("\r", "").strip_edges()
+	player.pet = pet if pet.is_finite() and pet.z >= 0 and pet.z <= 15 and pos.distance_to(Vector2(pet.x, pet.y)) <= 145.0 else Vector3.INF
 	player.ts = ts
 	player.has_pos = true
 
 	for pid in _rooms[player.room]:
 		if pid != id:
-			cl_state.rpc_id(pid, id, revision, players[pid].revision, pos, anim, ts, item)
+			cl_state.rpc_id(pid, id, revision, players[pid].revision, pos, anim, ts, item, player.pet, player.pet_name)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -328,9 +356,9 @@ func cl_joined(id: int, data: Dictionary, revision: int):
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func cl_state(id: int, sender_revision: int, revision: int, pos: Vector2, anim: String, ts: float, item: String):
+func cl_state(id: int, sender_revision: int, revision: int, pos: Vector2, anim: String, ts: float, item: String, pet: Vector3, pet_name: String):
 	if revision == _map_revision and _visible_peers.get(id, -1) == sender_revision:
-		remote_state.emit(id, pos, anim, ts, item)
+		remote_state.emit(id, pos, anim, ts, item, pet, pet_name)
 
 
 @rpc("authority", "call_remote", "reliable")

@@ -38,6 +38,9 @@ func _ready():
 		username_input.text = str(prefs.get_value("login", "username", ""))
 		_remember.set_pressed_no_signal(not username_input.text.is_empty())
 	UIManager.remove_game_ui()
+	if not Server.login_notice.is_empty():
+		status_label.text = Server.login_notice
+		Server.login_notice = ""
 
 
 func _set_fallback(art_name: String, fallback_names: Array):
@@ -89,11 +92,33 @@ func _on_login_result(success, msg, player_data):
 		status_label.text = msg
 		return
 
-	status_label.text = "Đang vào game…"
 	var username := username_input.text.strip_edges()
 	if _remember != null and _remember.button_pressed:
 		_save_username(username)
 
+	if not player_data.character_created:
+		var creator = load("res://scn/UI/CharacterCreator.tscn").instantiate()
+		add_child(creator)
+		creator.back_requested.connect(func():
+			creator.queue_free()
+			await Server.logout(false)
+			_set_request("")
+		)
+		creator.create_requested.connect(func(character_name: String):
+			Server.api("create_character", {"name": character_name}, func(result: Dictionary):
+				if not result.get("ok", false):
+					creator.show_error(str(result.get("msg", "Không thể tạo nhân vật.")))
+					return
+				creator.queue_free()
+				_enter_game(player_data, username)
+			)
+		)
+		return
+	_enter_game(player_data, username)
+
+
+func _enter_game(player_data, username: String):
+	status_label.text = "Đang vào game…"
 	SaveManager.current_user = username
 	SaveManager.player = player_data
 	Client.set_player_data(player_data)

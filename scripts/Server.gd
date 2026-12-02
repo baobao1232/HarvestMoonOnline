@@ -5,6 +5,7 @@ extends Node
 # =========================
 signal position_save_finished
 signal logout_finished
+var login_notice := ""
 signal login_result(success, msg, player_data)
 signal register_result(success, msg)
 
@@ -20,6 +21,7 @@ signal drop_spawned(data)
 # PC: 127.0.0.1 | Emulator: 10.0.2.2 | Điện thoại thật: IP LAN máy chạy XAMPP
 const API_URL := "http://127.0.0.1/hvm/api"
 const SAVE_INTERVAL := 5.0
+const FLOATING_TEXT_SCENE := preload("res://scn/UI/FloatingText.tscn")
 
 # =========================
 # DATA
@@ -37,6 +39,7 @@ var _save_timer: SceneTreeTimer
 var _logging_out := false
 var _api_queue: Array = []
 var _api_busy := false
+var _energy_poll: Timer
 var hold_farm := false
 var pending_farm = null
 var _pending_farm_deltas: Array[Dictionary] = []
@@ -54,7 +57,24 @@ func _ready():
 	if not Net.is_server:
 		get_tree().auto_accept_quit = false
 		Net.connection_lost.connect(_schedule_reconnect)
+		Net.session_replaced.connect(_on_session_replaced)
 		Net.connection_ready.connect(_on_connection_ready)
+		_energy_poll = Timer.new()
+		_energy_poll.wait_time = 5.0
+		_energy_poll.ignore_time_scale = true
+		_energy_poll.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(_energy_poll)
+		_energy_poll.timeout.connect(_poll_energy)
+		_energy_poll.start()
+
+func _poll_energy():
+	if token.is_empty() or player_data == null or _logging_out or _quitting:
+		return
+	if not player_data.character_created or player_data.energy >= player_data.max_energy:
+		return
+	if _api_busy or not _api_queue.is_empty():
+		return
+	api("energy_sync")
 # =========================
 # HTTP
 # =========================
@@ -65,14 +85,7 @@ func _post(endpoint: String, body: Dictionary, cb: Callable):
 
 	req.request_completed.connect(func(result, code, headers, bytes):
 		req.queue_free()
-		if result != HTTPRequest.RESULT_SUCCESS:
-			cb.call({"ok": false, "msg": "Không kết nối được server"})
-			return
-		var json = JSON.parse_string(bytes.get_string_from_utf8())
-		if typeof(json) != TYPE_DICTIONARY:
-			cb.call({"ok": false, "msg": "Không kết nối được server"})
-			return
-		cb.call(json)
+		cb.call(_decode_api_response(endpoint, result, code, headers, bytes))
 	)
 
 	var err = req.request(
@@ -85,6 +98,25 @@ func _post(endpoint: String, body: Dictionary, cb: Callable):
 	if err != OK:
 		req.queue_free()
 		cb.call({"ok": false, "msg": "Request lỗi: %d" % err})
+
+
+func _decode_api_response(endpoint: String, result: int, code: int, headers: PackedStringArray, bytes: PackedByteArray) -> Dictionary:
+	if result != HTTPRequest.RESULT_SUCCESS:
+		push_warning("HVM API %s | lỗi kết nối %d | HTTP %d" % [endpoint, result, code])
+		return {"ok": false, "msg": "Không kết nối được API %s (mã %d)." % [endpoint, result]}
+
+	var response := bytes.get_string_from_utf8().trim_prefix("\uFEFF").strip_edges()
+	var parser := JSON.new()
+	if parser.parse(response) == OK and parser.data is Dictionary:
+		return parser.data
+
+	var response_type := "rỗng" if response.is_empty() else "không phải JSON hợp lệ"
+	for header in headers:
+		if header.to_lower().begins_with("content-type: text/html"):
+			response_type = "HTML"
+			break
+	push_warning("HVM API %s | HTTP %d | %s | %d byte" % [endpoint, code, response_type, bytes.size()])
+	return {"ok": false, "msg": "API %s trả phản hồi không hợp lệ (HTTP %d)." % [endpoint, code]}
 
 
 # =========================
@@ -130,7 +162,7 @@ func _request_multiplayer_ticket(generation: int):
 		if generation != _reconnect_generation or _logging_out or _quitting:
 			return
 		if r.get("code") == "session_expired":
-			_show_connection_notice("Phiên đăng nhập đã hết hạn.", "Đăng nhập lại", return_to_login)
+			_on_session_replaced("Phiên đăng nhập đã hết hạn hoặc tài khoản đã đăng nhập nơi khác.")
 			return
 		if not r.get("ok", false) or not Net.join(Net.server_ip, player_data.name, r.get("ticket", "")):
 			_schedule_reconnect()
@@ -191,6 +223,15 @@ func _show_connection_notice(message: String, action := "", callback := Callable
 		_connection_button.pressed.connect(callback)
 
 
+func _on_session_replaced(message := "Tài khoản đã đăng nhập trên thiết bị khác."):
+	if token.is_empty():
+		return
+	login_notice = message
+	token = ""
+	_api_queue.clear()
+	return_to_login.call_deferred()
+
+
 func return_to_login():
 	if _logging_out or _quitting:
 		return
@@ -203,14 +244,14 @@ func return_to_login():
 	SceneManager.player_data = null
 	UIManager.reset_all()
 
-	for node_name in ["Hud", "DayNight"]:
+	for node_name in ["Hud", "DayNight", "Dpad"]:
 		var node := get_tree().root.get_node_or_null(node_name)
 		if node != null:
 			node.queue_free()
 	get_tree().change_scene_to_file("res://scn/Login.tscn")
 
 
-func logout():
+func logout(save_position := true):
 	if _quitting:
 		return
 	if _logging_out:
@@ -220,7 +261,8 @@ func logout():
 	_logging_out = true
 	_on_connection_ready()
 	_api_queue.clear()
-	await _flush_position_save()
+	if save_position and player_data != null and player_data.character_created:
+		await _flush_position_save()
 	token = ""
 	is_admin = false
 	current_id = ""
@@ -400,6 +442,8 @@ func api(action: String, params := {}, cb := Callable()):
 	if p != null and is_instance_valid(p):
 		body["px"] = p.global_position.x
 		body["py"] = p.global_position.y
+		var scene = get_tree().current_scene
+		body["map"] = scene.scene_file_path if scene != null else ""
 
 	Dbg.p("📤 GỬI:", action, params)
 	_api_queue.append({"body": body, "cb": cb, "action": action})
@@ -424,9 +468,14 @@ func _api_next():
 		if r.get("ok", false):
 			Dbg.p("✅", job.action)
 			_apply_state(r)
+			_show_confirmed_energy(r)
 		else:
 			_farm_revision = ""
 			Dbg.p("❌", job.action, ":", r.get("msg", ""))
+			if job.action in ["till", "water", "plant", "harvest", "refill_water"]:
+				var hud = UIManager.hud
+				if is_instance_valid(hud):
+					hud.show_farm_notice(str(r.get("msg", "Không thể thực hiện")))
 
 		if job.cb.is_valid():
 			job.cb.call(r)
@@ -434,11 +483,76 @@ func _api_next():
 		_api_next()
 	)
 
+# Display only committed API effects, not estimated tool costs or login snapshots.
+func _show_confirmed_energy(r: Dictionary) -> void:
+	if Net.is_server or player_data == null:
+		return
+	var recovered := int(r.get("energy_recovered", 0))
+	var spent := int(r.get("energy_spent", 0))
+	if spent > 0:
+		show_floating_stat("-%d Năng lượng" % spent, "energy_loss")
+	if recovered > 0:
+		show_floating_stat("+%d Năng lượng" % recovered, "gain")
+
+# Shared entry point for future confirmed HP, EXP and money events.
+func show_floating_stat(message: String, kind: String = "neutral") -> void:
+	if Net.is_server:
+		return
+	var p = SceneManager.player
+	if not is_instance_valid(p) or not p.is_inside_tree() or p.is_queued_for_deletion():
+		return
+	var scene := get_tree().current_scene
+	if scene == null or not scene.is_ancestor_of(p):
+		return
+	var occupied: Array[int] = []
+	for child in p.get_children():
+		if child.has_meta("floating_text_lane") and not child.is_queued_for_deletion():
+			occupied.append(int(child.get_meta("floating_text_lane")))
+	var lane := 0
+	while occupied.has(lane):
+		lane += 1
+	var popup = FLOATING_TEXT_SCENE.instantiate()
+	popup.set_meta("floating_text_lane", lane)
+	# Alternate left/right columns; the first popup stays centered.
+	var column := 0
+	if lane > 0:
+		column = int((lane + 1) / 2.0) * (1 if lane % 2 == 1 else -1)
+	popup.position = Vector2(column * 29.0, -43.0)
+	p.add_child(popup)
+	popup.play_text(message, kind)
+
 func _apply_state(r: Dictionary):
 
 	if player_data == null:
 		return
 
+	if r.get("energy_sync", false):
+		player_data.energy = int(r.energy)
+		if r.has("max_energy"):
+			player_data.max_energy = int(r.max_energy)
+		return
+
+	if r.has("character_name"):
+		player_data.name = str(r.character_name)
+		player_data.character_created = true
+		player_data.is_newbie = player_data.is_newbie or bool(r.get("is_newbie", false))
+
+	if r.has("pet_name"):
+		player_data.pet_name = str(r.pet_name)
+		if is_instance_valid(SceneManager.player):
+			SceneManager.player.refresh_companion()
+	if r.has("pet_bond"):
+		player_data.pet_bond = clampi(int(r.pet_bond), 0, 400)
+	if r.has("pet_equipped"):
+		player_data.pet_equipped = bool(r.pet_equipped)
+		if is_instance_valid(SceneManager.player):
+			SceneManager.player.refresh_companion()
+	if r.has("crystals"):
+		player_data.crystals = int(r.crystals)
+	if r.has("energy"):
+		player_data.energy = int(r.energy)
+	if r.has("max_energy"):
+		player_data.max_energy = int(r.max_energy)
 	if r.has("gold"):
 		player_data.gold = int(r.gold)
 	if r.get("equipped") is Dictionary:

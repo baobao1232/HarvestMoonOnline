@@ -26,6 +26,39 @@ var prev_anim := ""
 # ===============================
 # READY
 # ===============================
+const CHIHUAHUA := preload("res://scripts/Players/chihuahua.gd")
+var _pet: CharacterBody2D
+var _pet_needs_sync := true
+var _petting_pending := false
+
+
+func refresh_companion():
+	_pet_needs_sync = true
+
+
+func _remove_companion():
+	if is_instance_valid(_pet):
+		_pet.hide()
+		_pet.queue_free()
+	_pet = null
+	_pet_needs_sync = true
+
+
+func _sync_companion():
+	_pet_needs_sync = false
+	var enabled: bool = SaveManager.player != null and SaveManager.player.pet_equipped
+	if enabled and not is_instance_valid(_pet):
+		_pet = CHIHUAHUA.new()
+		_pet.name = "Chihuahua"
+		_pet.companion_owner = self
+		get_parent().add_child(_pet)
+	elif not enabled and is_instance_valid(_pet):
+		_remove_companion()
+		_pet_needs_sync = false
+	if is_instance_valid(_pet):
+		_pet.set_display_name(SaveManager.player.pet_name)
+
+
 func _ready():
 
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
@@ -50,6 +83,7 @@ func _ready():
 	if not anim.animation_finished.is_connected(_on_anim_finished):
 		anim.animation_finished.connect(_on_anim_finished)
 	
+	tree_exiting.connect(_remove_companion)
 	apply_equipment.call_deferred()
 
 # ===============================
@@ -83,6 +117,8 @@ func _physics_process(delta):
 	if not is_instance_valid(SaveManager) or not is_instance_valid(SaveManager.player):
 		return
 
+	if _pet_needs_sync:
+		_sync_companion()
 	_sync_net(delta)
 
 	var is_locked := Client.changing_map or DialogManager.is_showing or UIManager.input_mode != "player"
@@ -223,7 +259,8 @@ func _sync_net(delta):
 	sync_timer -= delta
 	if sync_timer <= 0:
 		sync_timer = 0.05
-		Net.send_state(global_position, anim.animation, get_shown_item_id())
+		var pet_state: Vector3 = _pet.snapshot() if is_instance_valid(_pet) else Vector3.INF
+		Net.send_state(global_position, anim.animation, get_shown_item_id(), pet_state, SaveManager.player.pet_name)
 
 
 # ===============================
@@ -347,6 +384,10 @@ func _process(_delta):
 	if is_showing_item:
 		return
 
+	if _can_pet_companion():
+		_pet_companion()
+		return
+
 	var peer := Net.nearby_trade_peer(global_position)
 	if peer != 0:
 		UIManager.open(preload("res://scn/UI/PlayerTrade.tscn"), null, "trade")
@@ -356,6 +397,35 @@ func _process(_delta):
 	var target = get_interact_target()
 	if target != null:
 		target.interact()
+
+
+func _can_pet_companion() -> bool:
+	if not is_instance_valid(_pet) or not _pet.visible:
+		return false
+	var offset := _pet.global_position - global_position
+	var facing := Vector2.ZERO
+	match last_dir:
+		"up": facing = Vector2.UP
+		"down": facing = Vector2.DOWN
+		"left": facing = Vector2.LEFT
+		"right": facing = Vector2.RIGHT
+	if offset.length() > 30.0 or facing.dot(offset.normalized()) < 0.65:
+		return false
+	var query := PhysicsRayQueryParameters2D.create(global_position, _pet.global_position, collision_mask, [get_rid()])
+	var hit := get_world_2d().direct_space_state.intersect_ray(query)
+	return hit.is_empty() or hit.get("collider") == _pet
+
+
+func _pet_companion():
+	if _petting_pending or Server.token.is_empty() or Server.player_data == null:
+		return
+	_petting_pending = true
+	var companion := _pet
+	Server.api("pet_pet", {}, func(result):
+		_petting_pending = false
+		if result.get("ok", false) and is_instance_valid(companion) and companion == _pet:
+			companion.react_to_petting(int(result.get("pet_gain", 0)))
+	)
 
 
 func get_interact_target():
@@ -391,4 +461,3 @@ func apply_equipment():
 			gear[key] = id
 	preload("res://scripts/Players/equipment_visual.gd").apply(self, gear)
 	Net.set_visible_equipment(gear)
-

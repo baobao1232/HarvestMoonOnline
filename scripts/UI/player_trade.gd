@@ -41,6 +41,7 @@ func _ready():
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 11)
 	_board.add_child(_rows)
+	get_viewport().size_changed.connect(_layout_trade)
 	Net.trade_message.connect(receive)
 	Net.room_view_cleared.connect(_on_room_cleared)
 
@@ -100,6 +101,24 @@ func receive(kind: String, message: Dictionary):
 	_focus(0)
 
 
+var _large_board := false
+
+
+func _layout_trade():
+	var viewport := get_viewport_rect().size
+	if _large_board:
+		var frame := UIManager.menu_frame(viewport)
+		_board.size = Vector2(840, 520)
+		_board.scale = frame.size / _board.size
+		_board.position = frame.position
+		$BoardArt.position = frame.position
+		$BoardArt.size = frame.size
+	else:
+		_board.scale = Vector2.ONE
+		_board.size = Vector2(440, 370)
+		_board.position = (viewport - _board.size) * 0.5
+
+
 func _begin(title: String, large: bool):
 	_ignore_action = true
 	_close_picker()
@@ -108,10 +127,8 @@ func _begin(title: String, large: bool):
 	for child in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
-	var viewport := get_viewport_rect().size
-	var size_target := Vector2(840, 520) if large else Vector2(440, 370)
-	_board.size = size_target
-	_board.position = (viewport - size_target) * 0.5
+	_large_board = large
+	_layout_trade()
 	$BoardArt.visible = large and $BoardArt.texture != null
 	var frame := _board.get_theme_stylebox("panel") as StyleBoxFlat
 	frame.bg_color = Color.TRANSPARENT if $BoardArt.visible else Color("#f2d7a4")
@@ -389,7 +406,7 @@ func _update_selector():
 		return
 	var bounds := selected.get_global_rect().grow(2)
 	_selector.global_position = bounds.position
-	_selector.size = bounds.size / _selector.scale
+	_selector.size = get_global_transform().basis_xform_inv(bounds.size) / _selector.scale
 
 
 func _process(_delta):

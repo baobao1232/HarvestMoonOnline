@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/pet_management.gd" id="1"]
+
+[node name="PetManagement" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture_filter = 1
+script = ExtResource("1")
+
+[node name="BoardArt" type="TextureRect" parent="."]
+mouse_filter = 2
+expand_mode = 1

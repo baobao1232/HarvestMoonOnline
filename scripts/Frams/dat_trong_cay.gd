@@ -15,6 +15,7 @@ var has_seed := false
 var crop_data = null
 var growth_stage := 0
 var current_day := 0
+var regrowing := false
 
 var _show_growth := false
 
@@ -49,6 +50,7 @@ func apply_data(d: Dictionary):
 
 	growth_stage = int(d.get("stage", 0))
 	current_day = int(d.get("day", 0))
+	regrowing = bool(d.get("regrowing", false))
 
 	update_visual()
 	if _show_growth:
@@ -120,7 +122,8 @@ func update_grow_label():
 		grow_label.visible = false
 		return
 
-	var days_left = max(crop_data.grow_days[growth_stage] - current_day, 0)
+	var duration: int = crop_data.regrow_days if regrowing else crop_data.grow_days[growth_stage]
+	var days_left = max(duration - current_day, 0)
 
 	grow_label.text = crop_name + "\n" + str(days_left) + "d"
 	grow_label.visible = true

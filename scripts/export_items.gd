@@ -92,5 +92,8 @@ func _add(it):
 			"stages": it.crop_textures.size(),
 			"need_water": bool(it.need_water),
 			"harvest": it.harvest_item.id,
-			"regrow": bool(it.regrow)
+			"regrow": bool(it.regrow),
+			"regrow_days": int(it.regrow_days),
+			"wither_days": int(it.wither_days),
+			"seasons": it.seasons
 		}

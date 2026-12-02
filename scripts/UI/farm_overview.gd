@@ -1,6 +1,6 @@
 extends Control
 
-const TABS := ["Overview", "Fields", "Animals"]
+const TABS := ["Overview", "Fields", "Animals", "Pets"]
 const SEASONS := ["Xuân", "Hạ", "Thu", "Đông"]
 const WEATHER := {"SUNNY": "Nắng", "RAIN": "Mưa", "SNOW": "Tuyết"}
 
@@ -13,12 +13,17 @@ var _last_direction := Vector2.ZERO
 func _ready():
 	for key in ["Board", "Tabs", "Summary", "Detail", "Title"]:
 		board.get_node("Default" + key).visible = board.get_node(key + "Art").texture == null
-	for i in TABS.size():
+	for i in TABS.size() - 1:
 		board.get_node(TABS[i]).pressed.connect(_select_tab.bind(i))
+	board.get_node("Pets").pressed.connect(_open_pets)
 	$Board/Close.pressed.connect(UIManager.close)
 	TimeManager.day_changed.connect(func(_day, _season, _year): refresh())
 	WeatherManager.weather_changed.connect(func(_weather): refresh())
 	_select_tab(0)
+
+
+func _open_pets():
+	UIManager.open(load("res://scn/UI/PetManagement.tscn"), null, "pets")
 
 
 func _select_tab(index: int):
@@ -26,7 +31,8 @@ func _select_tab(index: int):
 	for i in TABS.size():
 		board.get_node(TABS[i]).set_pressed_no_signal(i == index)
 	$Board/DetailScroll.scroll_vertical = 0
-	refresh()
+	if TABS[_tab] != "Pets":
+		refresh()
 
 
 func refresh():
@@ -114,6 +120,9 @@ func _process(_delta):
 		return
 	if Input.is_action_just_pressed("interactx") or Input.is_action_just_pressed("ui_cancel"):
 		UIManager.close()
+		return
+	if TABS[_tab] == "Pets" and Input.is_action_just_pressed("interact"):
+		_open_pets()
 		return
 	var dpad = get_tree().get_first_node_in_group("dpad")
 	var direction: Vector2 = dpad.direction if is_instance_valid(dpad) else Vector2.ZERO

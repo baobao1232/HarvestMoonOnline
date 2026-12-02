@@ -45,7 +45,7 @@ func _on_remote_joined(id, data):
 	_sync_remote(id)
 
 
-func _on_remote_state(id, pos, anim, ts, item):
+func _on_remote_state(id, pos, anim, ts, item, pet, pet_name):
 	if not remote_data.has(id):
 		return
 
@@ -54,11 +54,14 @@ func _on_remote_state(id, pos, anim, ts, item):
 	d.anim = anim
 	d.ts = ts
 	d.item = item
+	d.pet = pet
+	d.pet_name = pet_name
 
 	var p = other_players.get(id)
 
 	if p != null and is_instance_valid(p):
 		p.push_state(pos, anim, ts, item)
+		p.apply_pet_snapshot(pet, pet_name)
 	else:
 		d.has_pos = true
 		_sync_remote(id)
@@ -109,6 +112,7 @@ func _spawn_remote(id, d):
 	p.setup(d.name, d.pos, d.anim)
 	p.push_state(d.pos, d.anim, d.ts, d.item)
 	p.apply_remote_equipment(d.get("gear", {}))
+	p.apply_pet_snapshot(d.get("pet", Vector3.INF), d.get("pet_name", "Chihuahua"))
 
 	other_players[id] = p
 	Dbg.p("👤 SPAWN REMOTE:", id, d.name)
@@ -246,6 +250,8 @@ func _commit_map(path: String, spawn: String):
 	player.dat_scene = preload("res://scn/Farms/DatTrongCay.tscn")
 	var player_parent := ysort if ysort != null else new_map
 	player_parent.add_child(player)
+	var name_label: Label = player.get_node("NameLabel")
+	name_label.text = player_data.name
 
 	if player_data.is_newbie or not spawn.is_empty():
 		player.global_position = spawn_node.global_position if spawn_node else Vector2.ZERO

@@ -26,10 +26,8 @@ func _refresh():
 # Cùng day_index → luôn ra cùng kết quả (mọi client giống nhau)
 func weather_for_day(day_index: int) -> String:
 
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("hvm_weather_%d" % day_index)
-
-	var roll := rng.randi() % 100
+	var digest := ("hvm_weather_%d" % day_index).sha256_text()
+	var roll := digest.substr(0, 8).hex_to_int() % 100
 	var s := (day_index / TimeManager.DAYS_PER_SEASON) % 4
 
 	match s:

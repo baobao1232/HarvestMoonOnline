@@ -6,6 +6,7 @@ const HOTBAR_SIZE := 8   # 🔥 thêm
 # ===== identity =====
 var id : int = 0
 var name : String = ""
+var character_created := false
 
 # ===== position =====
 var map : String = ""
@@ -14,6 +15,10 @@ var pos : Vector2 = Vector2.ZERO
 
 # ===== economy =====
 var gold : int = 0
+var crystals: int = 0
+var pet_equipped := false
+var pet_name := "Chihuahua"
+var pet_bond := 0
 
 # ===== stamina =====
 var energy : int = 100
@@ -111,6 +116,10 @@ func to_dict():
 		"pos_x": pos.x,
 		"pos_y": pos.y,
 		"gold": gold,
+		"crystals": crystals,
+		"pet_equipped": pet_equipped,
+		"pet_name": pet_name,
+		"pet_bond": pet_bond,
 		"energy": energy,
 		"hp": hp,
 		"max_hp": max_hp,
@@ -131,6 +140,7 @@ func from_dict(data: Dictionary):
 	# ===== BASIC =====
 	id = data.get("id", 0)
 	name = data.get("name", "")
+	character_created = bool(data.get("character_created", false))
 
 	map = data.get("map", "")
 	spawn = data.get("spawn", "")
@@ -141,6 +151,10 @@ func from_dict(data: Dictionary):
 	)
 
 	gold = data.get("gold", 0)
+	crystals = int(data.get("crystals", 0))
+	pet_equipped = bool(data.get("pet_equipped", false))
+	pet_name = str(data.get("pet_name", "Chihuahua"))
+	pet_bond = clampi(int(data.get("pet_bond", 0)), 0, 400)
 
 	energy = data.get("energy", 100)
 	max_energy = data.get("max_energy", 100)

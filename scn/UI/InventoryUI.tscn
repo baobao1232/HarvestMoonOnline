@@ -197,12 +197,12 @@ text = "Trang bị"
 
 [node name="SlotsGrid" type="GridContainer" parent="TextureRect" unique_id=2000487260]
 layout_mode = 0
-offset_left = 40.0
-offset_top = 113.0
-offset_right = 524.0
-offset_bottom = 317.0
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
+offset_left = 30.0
+offset_top = 114.0
+offset_right = 508.0
+offset_bottom = 316.0
+theme_override_constants/h_separation = 5
+theme_override_constants/v_separation = 5
 columns = 7
 metadata/_edit_lock_ = true
 
@@ -286,14 +286,17 @@ layout_mode = 2
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 
-[node name="Selector" type="TextureRect" parent="TextureRect" unique_id=241545346]
+[node name="Selector" type="NinePatchRect" parent="TextureRect" unique_id=241545346]
 z_index = 2
 layout_mode = 0
 offset_right = 68.0
 offset_bottom = 68.0
-mouse_filter = 2
 texture = ExtResource("4_1n1uo")
-expand_mode = 1
+draw_center = false
+patch_margin_left = 6
+patch_margin_top = 6
+patch_margin_right = 6
+patch_margin_bottom = 6
 
 [node name="DetailsFrame" type="Panel" parent="TextureRect" unique_id=737339835]
 layout_mode = 0
@@ -409,19 +412,19 @@ horizontal_alignment = 1
 
 [node name="CharacterBackdrop" type="TextureRect" parent="TextureRect" unique_id=1292334611]
 layout_mode = 0
-offset_left = 651.0
-offset_top = 134.0
-offset_right = 785.0
-offset_bottom = 370.0
+offset_left = 652.0
+offset_top = 171.0
+offset_right = 786.0
+offset_bottom = 407.0
 mouse_filter = 2
 expand_mode = 1
 
 [node name="CharacterPreview" type="TextureRect" parent="TextureRect" unique_id=342149931]
 layout_mode = 0
-offset_left = 654.0
-offset_top = 177.0
-offset_right = 787.0
-offset_bottom = 408.0
+offset_left = 652.0
+offset_top = 194.0
+offset_right = 784.0
+offset_bottom = 407.0
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
@@ -709,6 +712,16 @@ offset_bottom = 562.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Button")
 text = "Đóng"
+
+[node name="Craft" type="Button" parent="TextureRect" unique_id=390332791]
+layout_mode = 0
+offset_left = 213.0
+offset_top = 531.0
+offset_right = 359.0
+offset_bottom = 562.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Button")
+text = "Chế tạo"
 
 [node name="GearPicker" type="PopupMenu" parent="TextureRect" unique_id=294050839]
 

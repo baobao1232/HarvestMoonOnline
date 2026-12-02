@@ -66,6 +66,8 @@ func _ready():
 	if not btn_inv.pressed.is_connected(_on_btn_system_pressed):
 		btn_inv.pressed.connect(_on_btn_system_pressed)
 
+	_add_shop_button("PremiumShop", "◆ Pha lê", 302, "premium_shop", preload("res://scn/UI/PremiumShop.tscn"))
+	_add_shop_button("EventShop", "Sự kiện", 351, "event_shop", preload("res://scn/UI/EventShop.tscn"))
 	Dbg.p("✅ HUD READY:", self)
 
 
@@ -73,6 +75,7 @@ func _ready():
 # PROCESS
 # ===============================
 func _process(delta):
+	_update_farm_preview()
 	if Client.changing_map:
 		return
 
@@ -397,6 +400,30 @@ func load_hotbar_ui():
 # ===============================
 # BUTTON
 # ===============================
+func _add_shop_button(node_name: String, caption: String, top: float, mode: String, scene: PackedScene):
+	var button := Button.new()
+	button.name = node_name
+	button.text = caption
+	button.focus_mode = Control.FOCUS_NONE
+	add_child(button)
+	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	button.offset_left = -143
+	button.offset_right = -43
+	button.offset_top = top
+	button.offset_bottom = top + 41
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#744184") if mode == "premium_shop" else Color("#94532f")
+	style.border_color = Color("#e1b1ec")
+	style.set_border_width_all(3)
+	button.add_theme_stylebox_override("normal", style)
+	button.pressed.connect(func():
+		if UIManager.input_mode == mode:
+			UIManager.close()
+		elif not Client.changing_map and not DialogManager.is_showing and UIManager.input_mode in ["player", "premium_shop", "event_shop"]:
+			UIManager.open(scene, self, mode)
+	)
+
+
 func _on_btn_system_pressed():
 
 	Dbg.p("🔥 BTN SYSTEM CLICKED")
@@ -451,3 +478,74 @@ func refresh_hotbar():
 			hotbar_slots[i].set_item(sd["item"], sd["amount"])
 
 	_update_player_item()
+
+
+var _farm_markers: Array[Node2D] = []
+var _farm_notice: Label
+var _farm_notice_seq := 0
+
+func show_farm_notice(message: String):
+	if not is_instance_valid(_farm_notice):
+		_farm_notice = Label.new()
+		_farm_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_farm_notice.add_theme_color_override("font_outline_color", Color.BLACK)
+		_farm_notice.add_theme_constant_override("outline_size", 4)
+		_farm_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(_farm_notice)
+	_farm_notice.text = message
+	_farm_notice.position = Vector2(0, get_viewport().get_visible_rect().size.y * 0.72)
+	_farm_notice.size.x = get_viewport().get_visible_rect().size.x
+	_farm_notice.show()
+	_farm_notice_seq += 1
+	var seq := _farm_notice_seq
+	get_tree().create_timer(2.0).timeout.connect(func():
+		if seq == _farm_notice_seq and is_instance_valid(_farm_notice):
+			_farm_notice.hide()
+	)
+
+func _update_farm_preview():
+	var scene = get_tree().current_scene
+	var player = SceneManager.player
+	var positions: Array[Vector2] = []
+	var valid: Array[bool] = []
+	if not Client.changing_map and FarmManager.active and is_instance_valid(player) and scene != null and UIManager.input_mode == "player" and not DialogManager.is_showing and not player.is_showing_item and hotbar_index < hotbar_slots.size():
+		var item = hotbar_slots[hotbar_index].get_item()
+		if item != null and item.is_seed():
+			var base: Vector2 = (player.global_position / 16.0).floor() * 16.0
+			for x in [-1, 0, 1]:
+				for y in [-1, 0, 1]:
+					var pos := base + Vector2(x, y) * 16
+					var tile = FarmManager.get_tile(pos)
+					positions.append(pos)
+					valid.append(tile != null and not tile.has_seed and item.seasons.has(TimeManager.season) and ItemUseManager.can_farm_at(player, pos))
+		elif item != null and item.is_tool() and item.tool_type in [ItemData.ToolType.HOE, ItemData.ToolType.WATERING_CAN, ItemData.ToolType.SICKLE]:
+			var pos: Vector2 = ItemUseManager.get_front_position(player)
+			var tile = FarmManager.get_tile(pos)
+			positions.append(pos)
+			match item.tool_type:
+				ItemData.ToolType.HOE: valid.append(ItemUseManager.can_farm_at(player, pos) and tile == null)
+				ItemData.ToolType.WATERING_CAN:
+					var water_ok: bool = tile != null and not tile.is_watered
+					if water_ok and tile.has_seed and tile.crop_data != null:
+						water_ok = tile.growth_stage < tile.crop_data.crop_textures.size() - 2
+					var state: Dictionary = Server.player_data.farm.get("tools", {}) if Server.player_data != null else {}
+					valid.append(ItemUseManager.is_pond_target(player, pos) or (water_ok and int(state.get("water", 30)) > 0))
+				ItemData.ToolType.SICKLE: valid.append(tile != null and tile.has_seed and tile.crop_data != null and tile.growth_stage >= tile.crop_data.crop_textures.size() - 2)
+	while _farm_markers.size() > positions.size():
+		var marker = _farm_markers.pop_back()
+		if is_instance_valid(marker): marker.queue_free()
+	for i in positions.size():
+		if i >= _farm_markers.size(): _farm_markers.append(null)
+		if not is_instance_valid(_farm_markers[i]):
+			var marker = preload("res://scn/UI/FarmTarget.tscn").instantiate()
+			scene.add_child(marker)
+			marker.z_index = 5
+			_farm_markers[i] = marker
+		var marker = _farm_markers[i]
+		marker.global_position = positions[i]
+		marker.color = Color(0.4, 1, 0.3, 0.23) if valid[i] else Color(1, 0.25, 0.25, 0.23)
+		marker.get_node("Border").default_color = Color(0.65, 1, 0.35, 0.9) if valid[i] else Color(1, 0.3, 0.3, 0.9)
+
+func _exit_tree():
+	for marker in _farm_markers:
+		if is_instance_valid(marker): marker.queue_free()

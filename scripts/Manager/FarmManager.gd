@@ -15,6 +15,7 @@ func _ready():
 	set_process(false)
 	if TimeManager:
 		TimeManager.day_changed.connect(on_new_day)
+		TimeManager.time_synced.connect(_on_time_synced)
 
 
 func _process(_delta):
@@ -40,7 +41,12 @@ func _select_label_tile(tile: Node2D):
 
 # qua ngày: hỏi server, server tính cây lớn rồi trả farm mới về
 func on_new_day(_day, _season, _year):
-	if active:
+	if Server.player_data != null and Server.player_data.character_created:
+		Server.api("sync")
+
+
+func _on_time_synced():
+	if active and Server.player_data != null and int(Server.player_data.farm.get("day", -1)) != TimeManager.total_days:
 		Server.api("sync")
 
 
@@ -62,6 +68,7 @@ func load_farm(data: Dictionary, parent: Node):
 	active = true
 	sync_farm(data)
 	set_process(true)
+	Server.api("sync")
 
 
 func _tile_position(data: Dictionary) -> Vector2:
@@ -140,7 +147,12 @@ func merge_delta(farm: Dictionary, delta: Dictionary) -> Dictionary:
 		by_position.erase(_tile_position(entry))
 	for entry in delta["tiles"]:
 		by_position[_tile_position(entry)] = entry
-	return {"day": delta["day"], "tiles": by_position.values()}
+	var merged := farm.duplicate(true)
+	merged["day"] = delta["day"]
+	merged["tiles"] = by_position.values()
+	if delta.has("tools"):
+		merged["tools"] = delta["tools"]
+	return merged
 
 
 func add_tile(pos: Vector2, tile):
