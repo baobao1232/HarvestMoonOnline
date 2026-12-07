@@ -6,6 +6,7 @@ const REMOTE_SCRIPT = preload("res://scripts/Players/remote_player.gd")
 const BUBBLE_SCENE = preload("res://scn/UI/ChatBubble.tscn")
 
 var changing_map := false
+var _local_drops := {}
 var player = null
 var player_data : PlayerData = null
 
@@ -51,6 +52,7 @@ func _on_remote_state(id, pos, anim, ts, item, pet, pet_name):
 
 	var d = remote_data[id]
 	d.pos = pos
+	d.has_pos = true
 	d.anim = anim
 	d.ts = ts
 	d.item = item
@@ -86,7 +88,7 @@ func _sync_remote(id):
 
 	var d = remote_data[id]
 	var cur = _current_map_path()
-	var same_map = d.map == cur and not changing_map
+	var same_map = Net.same_map(str(d.map), cur) and not changing_map
 
 	var p = other_players.get(id)
 	if p != null and not is_instance_valid(p):
@@ -116,6 +118,7 @@ func _spawn_remote(id, d):
 
 	other_players[id] = p
 	Dbg.p("👤 SPAWN REMOTE:", id, d.name)
+	print("[HVM NET] remote spawned peer=", id, " map=", _current_map_path())
 
 
 func _despawn_remote(id):
@@ -191,6 +194,10 @@ func _process(_delta):
 
 
 func _on_map_changed(path: String, spawn: String):
+	path = Net.canonical_map(path)
+	if path.is_empty():
+		push_warning("Invalid destination map")
+		return
 	if changing_map:
 		return
 	changing_map = true
@@ -235,6 +242,8 @@ func _commit_map(path: String, spawn: String):
 		return
 
 	var new_map := packed.instantiate()
+	if is_instance_valid(Net.animal_world):
+		Net.animal_world.prepare_map(new_map, path)
 	var ysort := new_map.find_child("YSort", true, false)
 	var spawn_node: Node2D
 	if not spawn.is_empty():
@@ -259,13 +268,14 @@ func _commit_map(path: String, spawn: String):
 	else:
 		player.global_position = player_data.pos
 
+	_local_drops.clear()
 	if is_instance_valid(old_map):
 		old_map.get_parent().remove_child(old_map)
 		old_map.queue_free()
 
 	# Set the network map before destination doors run _ready.
 	var first_map := Net.my_map.is_empty()
-	Net.send_map(path)
+	Net.send_map(path, true)
 	tree.root.add_child(new_map)
 	tree.current_scene = new_map
 
@@ -283,18 +293,41 @@ func _commit_map(path: String, spawn: String):
 	Server.request_save_position(player.global_position.round(), path, true)
 	if first_map:
 		Server.connect_multiplayer()
+	Server.api("drops_sync")
 
 
 # =========================
 # DROP
 # =========================
+func sync_drops(map_path: String, rows: Array):
+	if changing_map or not Net.same_map(map_path, _current_map_path()):
+		return
+	var wanted := {}
+	for row in rows:
+		var id := int(row["id"])
+		wanted[id] = true
+		var it: ItemData = ItemDb.items.get(str(row["item"]))
+		if it != null:
+			_spawn_drop_local(it, int(row["amount"]), Vector2(float(row["x"]), float(row["y"])), id)
+	for id in _local_drops.keys():
+		var drop = _local_drops[id]
+		if not wanted.has(id) or not is_instance_valid(drop):
+			_local_drops.erase(id)
+			if is_instance_valid(drop) and not drop.is_picking:
+				drop.queue_free()
+
+
 func _on_drop_spawned(data):
+	if changing_map or not Net.same_map(str(data.get("map", "")), _current_map_path()):
+		return
 	_spawn_drop_local(data.item, data.amount, data.pos, data.get("id", 0), data.get("auto", false))
 
 
 func _spawn_drop_local(item: ItemData, amount: int, pos: Vector2, id := 0, auto := false):
 
-	if item == null or amount <= 0 or player == null:
+	if item == null or amount <= 0 or not is_instance_valid(player):
+		return
+	if id > 0 and is_instance_valid(_local_drops.get(id)):
 		return
 
 	var drop = preload("res://scn/Items/DroppedItem.tscn").instantiate()
@@ -310,6 +343,8 @@ func _spawn_drop_local(item: ItemData, amount: int, pos: Vector2, id := 0, auto 
 	drop.global_position = pos
 	drop.reset_physics_interpolation()
 
+	if id > 0:
+		_local_drops[id] = drop
 	drop.setup(item, amount, id, auto)
 
 func _on_chat_bubble(sender_id, _pname, text):
@@ -341,3 +376,23 @@ func _on_remote_equipment(id: int, gear: Dictionary):
 	var remote = other_players.get(id)
 	if is_instance_valid(remote):
 		remote.apply_remote_equipment(gear)
+
+
+# Recover only missing replicas. Existing interpolation buffers stay untouched.
+func reconcile_player_roster(roster: Dictionary) -> void:
+	if changing_map or not is_instance_valid(player):
+		return
+	for id in remote_data.keys():
+		if not roster.has(id):
+			_on_remote_left(id)
+	for id in roster:
+		var data: Dictionary = roster[id]
+		if not Net.same_map(str(data.get("map", "")), _current_map_path()):
+			continue
+		var existing = other_players.get(id)
+		if not is_instance_valid(existing):
+			# Prefer a newer live snapshot over an older reliable snapshot.
+			var cached: Dictionary = remote_data.get(id, {})
+			if cached.is_empty() or int(cached.get("revision", -1)) != int(data.get("revision", -2)) or float(cached.get("ts", -1.0)) <= float(data.get("ts", 0.0)):
+				remote_data[id] = data.duplicate(true)
+			_sync_remote(id)

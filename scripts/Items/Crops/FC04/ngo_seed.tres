@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://cjp23jxxnrhe"]
+
+[ext_resource type="Script" uid="uid://crd5bdjovw4hg" path="res://scripts/ItemData.gd" id="1"]
+[ext_resource type="Resource" path="res://scripts/Items/Crops/FC04/ngo.tres" id="3"]
+[ext_resource type="Texture2D" uid="uid://cuuyn2js25hlp" path="res://Assest/Crops/hatgiong_trendat.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://36d6rny5bb7t" path="res://Assest/Crops/caytrong/ngo/ngo1.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://q5elasbdqpbt" path="res://Assest/Crops/caytrong/ngo/ngo2.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://0w45bksus1is" path="res://Assest/Crops/caytrong/ngo/ngo3.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://de36gw5tl1io3" path="res://Assest/Crops/caytrong/ngo/ngo4.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://cilt1teo6kfm2" path="res://Assest/Crops/caytrong/ngo/ngo_seed.png" id="8_l6iwb"]
+[ext_resource type="Texture2D" uid="uid://cutbs84i0hequ" path="res://Assest/Crops/caytrong/ngo/ngo5.png" id="9"]
+
+[resource]
+script = ExtResource("1")
+id = "ngo_s"
+name = "Hạt giống bắp"
+icon = ExtResource("8_l6iwb")
+description = "Hạt giống bắp."
+max_stack = 10
+price = 100
+type = 5
+crop_textures = Array[Texture2D]([ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9")])
+grow_days = Array[int]([2, 2, 3, 3])
+harvest_item = ExtResource("3")
+regrow = true
+regrow_days = 3
+seasons = Array[int]([1])
+tags = Array[int]([3])

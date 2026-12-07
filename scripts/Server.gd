@@ -40,10 +40,12 @@ var _logging_out := false
 var _api_queue: Array = []
 var _api_busy := false
 var _energy_poll: Timer
+var _drop_poll_tick := 0
 var hold_farm := false
 var pending_farm = null
 var _pending_farm_deltas: Array[Dictionary] = []
 var _farm_revision := ""
+const FARM_POSITION_ACTIONS := ["till", "plant", "harvest", "water", "refill_water", "drop", "pickup"]
 
 const RECONNECT_DELAYS := [1.0, 2.0, 4.0, 8.0]
 var _reconnect_attempt := 0
@@ -70,11 +72,18 @@ func _ready():
 func _poll_energy():
 	if token.is_empty() or player_data == null or _logging_out or _quitting:
 		return
-	if not player_data.character_created or player_data.energy >= player_data.max_energy:
+	if not player_data.character_created or Client.changing_map:
 		return
 	if _api_busy or not _api_queue.is_empty():
 		return
-	api("energy_sync")
+	_drop_poll_tick += 1
+	if _drop_poll_tick >= 3:
+		_drop_poll_tick = 0
+		api("drops_sync")
+		if FarmManager.active and _farm_revision.is_empty():
+			api("sync")
+	elif player_data.energy < player_data.max_energy:
+		api("energy_sync")
 # =========================
 # HTTP
 # =========================
@@ -142,6 +151,7 @@ func request_login(username, password):
 		current_id = username
 		player_data = data
 		_reset_farm_sync()
+		_farm_revision = str(r["data"].get("farm_revision", ""))
 		players[current_id] = {"pos": data.pos, "map": data.map}
 
 		login_result.emit(true, "Login success", data)
@@ -351,7 +361,8 @@ func request_drop_item(slot: int, amount: int):
 			"item": item,
 			"amount": int(r["amount"]),
 			"pos": Vector2(r["x"], r["y"]),
-			"id": int(r["drop_id"])
+			"id": int(r["drop_id"]),
+			"map": str(r.get("drop_map", ""))
 		})
 	)
 
@@ -450,6 +461,16 @@ func api(action: String, params := {}, cb := Callable()):
 	_api_next()
 
 
+func _queue_recovery(action: String):
+	for queued in _api_queue:
+		if queued.action == action:
+			return
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	_api_queue.push_front({"body": {"token": token, "action": action, "map": scene.scene_file_path}, "cb": Callable(), "action": action})
+
+
 func _api_next():
 
 	if _api_busy or _api_queue.is_empty():
@@ -458,30 +479,57 @@ func _api_next():
 	_api_busy = true
 	var job = _api_queue.pop_front()
 	job.body["farm_revision"] = _farm_revision
+	if job.action == "drops_sync":
+		var scene := get_tree().current_scene
+		job.body["map"] = scene.scene_file_path if scene != null else ""
 
-	_post("action.php", job.body, func(r):
-		_api_busy = false
+	if job.action in FARM_POSITION_ACTIONS:
+		var request: Dictionary = job.body.duplicate(true)
+		request.erase("token")
+		request.erase("farm_revision")
+		var permit: Dictionary = await Net.request_farm_permit(request)
 		if job.body.token != token or _logging_out or _quitting:
+			_api_busy = false
 			_api_next()
 			return
+		if permit.is_empty():
+			_finish_api_job(job, {"ok": false, "msg": "Máy chủ chưa xác nhận vị trí, hãy thử lại."})
+			return
+		job.body.merge(permit, true)
 
-		if r.get("ok", false):
-			Dbg.p("✅", job.action)
-			_apply_state(r)
-			_show_confirmed_energy(r)
-		else:
-			_farm_revision = ""
-			Dbg.p("❌", job.action, ":", r.get("msg", ""))
-			if job.action in ["till", "water", "plant", "harvest", "refill_water"]:
-				var hud = UIManager.hud
-				if is_instance_valid(hud):
-					hud.show_farm_notice(str(r.get("msg", "Không thể thực hiện")))
-
-		if job.cb.is_valid():
-			job.cb.call(r)
-
-		_api_next()
+	_post("action.php", job.body, func(r):
+		_finish_api_job(job, r)
 	)
+
+
+func _finish_api_job(job: Dictionary, r: Dictionary):
+	if job.body.token != token or _logging_out or _quitting:
+		_api_busy = false
+		_api_next()
+		return
+
+	if r.get("ok", false):
+		Dbg.p("✅", job.action)
+		_apply_state(r)
+		_show_confirmed_energy(r)
+	else:
+		Dbg.p("❌", job.action, ":", r.get("msg", ""))
+		if job.action in ["till", "water", "plant", "harvest", "refill_water", "eat"]:
+			_farm_revision = ""
+			_queue_recovery("sync")
+		if job.action in ["harvest", "drop", "pickup"]:
+			_queue_recovery("drops_sync")
+			_queue_recovery("inventory_sync")
+		if job.action in FARM_POSITION_ACTIONS or job.action == "eat":
+			var hud = UIManager.hud
+			if is_instance_valid(hud):
+				hud.show_farm_notice(str(r.get("msg", "Không thể thực hiện")))
+
+	if job.cb.is_valid():
+		job.cb.call(r)
+
+	_api_busy = false
+	_api_next()
 
 # Display only committed API effects, not estimated tool costs or login snapshots.
 func _show_confirmed_energy(r: Dictionary) -> void:
@@ -524,6 +572,10 @@ func show_floating_stat(message: String, kind: String = "neutral") -> void:
 func _apply_state(r: Dictionary):
 
 	if player_data == null:
+		return
+
+	if r.has("drops"):
+		Client.sync_drops(str(r.get("drop_map", "")), r["drops"])
 		return
 
 	if r.get("energy_sync", false):
@@ -575,6 +627,10 @@ func _apply_state(r: Dictionary):
 			FarmManager.sync_farm(r["farm"])
 	elif r.has("farm_delta"):
 		var delta: Dictionary = r["farm_delta"]
+		if str(delta.get("base_revision", "")) != _farm_revision or _farm_revision.is_empty():
+			_farm_revision = ""
+			_queue_recovery("sync")
+			return
 		player_data.farm = FarmManager.merge_delta(player_data.farm, delta)
 		_farm_revision = r.get("farm_revision", "")
 		if hold_farm:

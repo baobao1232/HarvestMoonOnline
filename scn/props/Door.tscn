@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://c55bhgr5j0h44"]
 
 [ext_resource type="Script" uid="uid://ywjpiwvpus2m" path="res://scripts/Buildings/door.gd" id="1_8ucm8"]
-[ext_resource type="Texture2D" uid="uid://b4a1wwpald8h0" path="res://Assest/Buildings/door.png" id="1_gtblg"]
-[ext_resource type="Texture2D" uid="uid://by0wpntnwtppy" path="res://Assest/Buildings/door_open.png" id="2_8ucm8"]
+[ext_resource type="Texture2D" path="res://Assest/Items/interior/door.png" id="1_gtblg"]
+[ext_resource type="Texture2D" path="res://Assest/Items/interior/door_open.png" id="2_8ucm8"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_udbuo"]
 size = Vector2(23, 9)

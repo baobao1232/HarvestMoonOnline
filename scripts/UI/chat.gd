@@ -25,15 +25,16 @@ var drag_offset := Vector2.ZERO
 
 # map -> đường dẫn + danh sách marker spawn (phần tử đầu = mặc định)
 const TP_MAPS := {
-	"farm":       {"path": "res://scn/Maps/farm.tscn",       "spawns": ["Spawn", "SpawnTown1", "SpawnFarm1"]},
-	"town1":      {"path": "res://scn/Maps/town1.tscn",      "spawns": ["SpawnFarm", "SpawnTown2", "SpawnTown3", "SpawnForest", "SpawnThoRenToTown1"]},
-	"town2":      {"path": "res://scn/Maps/town2.tscn",      "spawns": ["SpawnTown1", "SpawnTown3"]},
-	"town3":      {"path": "res://scn/Maps/town3.tscn",      "spawns": ["SpawnTown1", "SpawnTown2", "SpawnBeach"]},
-	"forest":     {"path": "res://scn/Maps/forest.tscn",     "spawns": ["SpawnFarm", "SpawnTown1", "SpawnForest1", "SpawnForest2", "SpawnNhaThoMoc"]},
-	"beach":      {"path": "res://scn/Maps/beach.tscn",      "spawns": ["SpawnTown3"]},
-	"motherhill": {"path": "res://scn/Maps/MotherHill.tscn", "spawns": ["SpawnForest1", "SpawnForest2"]},
-	"thomoc":     {"path": "res://scn/House/Interior/ThoMoc_Int.tscn", "spawns": ["SpawnForest"]},
-	"thoren":     {"path": "res://scn/House/Interior/Thoren_Int.tscn", "spawns": ["NhaThoRen"]},
+	"farm": {"path": "res://scn/Maps/farm.tscn", "spawn": "Spawn"},
+	"town1": {"path": "res://scn/Maps/town1.tscn", "spawn": "Farm_exit"},
+	"town2": {"path": "res://scn/Maps/town2.tscn", "spawn": "Town1_enter"},
+	"town3": {"path": "res://scn/Maps/town3.tscn", "spawn": "Town1_enter"},
+	"forest": {"path": "res://scn/Maps/forest.tscn", "spawn": "Farm_enter"},
+	"beach": {"path": "res://scn/Maps/beach.tscn", "spawn": "Beach_enter"},
+	"motherhill": {"path": "res://scn/Maps/MotherHill.tscn", "spawn": "Forest_enter"},
+	"thomoc": {"path": "res://scn/House/Interior/ThoMoc_Int.tscn", "spawn": "ThoMoc_enter"},
+	"thoren": {"path": "res://scn/House/Interior/NhaThoRen.tscn", "spawn": "ThoRen_enter"},
+	"supermarket": {"path": "res://scn/House/Interior/Supermarket.tscn", "spawn": "Supermarket_enter"},
 }
 const STUCK_COOLDOWN := 30.0
 
@@ -238,10 +239,10 @@ func _command(line: String):
 			if Server.is_admin:
 				_sys("/give <item_id> [số lượng]  - nhận vật phẩm")
 				_sys("/items  - xem danh sách item_id")
-				_sys("/tp  - xem danh sách map / spawn")
-				_sys("/tp <map> [spawn]  - sang map khác")
-				_sys("/tp <spawn>  - tới marker trong map hiện tại")
-				_sys("/tele <npc>  - dịch chuyển tới chỗ NPC")
+				_sys("/tp npc <tên NPC> - tới NPC")
+				_sys("/tp map <tên map> - tới map")
+				_sys("/tp spawn <marker> - tới marker trong map hiện tại")
+				_sys("/tp - danh sách map và NPC")
 				_sys("/time <giờ> [phút]  - đặt giờ (hoặc: sang, trua, chieu, toi, khuya)")
 		"crystals":
 			if not Server.is_admin:
@@ -370,6 +371,7 @@ func _place_player(m: Marker2D):
 		return
 	p.global_position = m.global_position
 	p.velocity = Vector2.ZERO
+	p.reset_physics_interpolation()
 	if p.has_method("snap_camera"):
 		p.snap_camera()
 
@@ -403,56 +405,62 @@ func _cmd_stuck():
 
 
 func _cmd_tp(parts: PackedStringArray):
-
 	if not Server.is_admin:
 		_err("Bạn không có quyền dùng lệnh này")
 		return
-
-	# /tp  → liệt kê
+	if Client.changing_map:
+		_err("Đang chuyển map")
+		return
 	if parts.size() < 2:
+		_sys("/tp npc <tên NPC> | /tp map <tên map> | /tp spawn <marker>")
 		_sys("Map: " + ", ".join(TP_MAPS.keys()))
-		var names: Array = []
-		for m in _current_markers():
-			names.append(String(m.name))
-		_sys("Spawn map hiện tại: " + ", ".join(names))
+		_sys("NPC: " + ", ".join(NpcManager.NPC_IDS))
 		return
-
-	var arg := parts[1]
-	var key := arg.to_lower()
-
-	# /tp <map> [spawn]
-	if TP_MAPS.has(key):
+	var mode := parts[1].to_lower()
+	if mode == "npc":
+		_cmd_tele(parts.slice(1))
+		return
+	if mode == "map":
+		if parts.size() < 3:
+			_sys("Map: " + ", ".join(TP_MAPS.keys()))
+			return
+		var key := parts[2].to_lower()
+		if not TP_MAPS.has(key):
+			_err("Không có map: " + key)
+			return
 		var info: Dictionary = TP_MAPS[key]
-		var spawns: Array = info["spawns"]
-		var spawn: String = spawns[0]
-
-		if parts.size() >= 3:
-			var found := ""
-			for s in spawns:
-				if String(s).to_lower() == parts[2].to_lower():
-					found = s
-			if found == "":
-				_err("Map %s có spawn: %s" % [key, ", ".join(spawns)])
-				return
-			spawn = found
-
+		var path := Net.canonical_map(str(info.path))
+		if path.is_empty():
+			_err("Không tìm thấy scene map: " + key)
+			return
+		var spawn: String = info.spawn
 		var scene := get_tree().current_scene
-		if scene != null and scene.scene_file_path == info["path"]:
-			var m := _find_marker(spawn)
-			if m: _place_player(m)
+		if scene != null and Net.same_map(scene.scene_file_path, path):
+			var marker := _find_marker(spawn)
+			if marker == null:
+				_err("Không tìm thấy marker: " + spawn)
+				return
+			_place_player(marker)
 		else:
-			SceneManager.request_change_map(info["path"], spawn)
-		_sys("Tele tới %s / %s" % [key, spawn], "#9dff9d")
+			SceneManager.request_change_map(path, spawn)
+		_sys("Tele tới " + key, "#9dff9d")
 		return
-
-	# /tp <spawn> trong map hiện tại
-	var marker := _find_marker(arg)
-	if marker == null:
-		_err("Không có map hay spawn: " + arg + "  (gõ /tp)")
+	if mode == "spawn":
+		if parts.size() < 3:
+			var names: Array = []
+			for m in _current_markers():
+				names.append(String(m.name))
+			_sys("Spawn: " + ", ".join(names))
+			return
+		var marker := _find_marker(parts[2])
+		if marker == null:
+			_err("Không tìm thấy marker: " + parts[2])
+			return
+		_place_player(marker)
 		return
+	_err("Dùng /tp npc hoặc /tp map (gõ /tp để xem danh sách)")
 
-	_place_player(marker)
-	_sys("Tele tới " + String(marker.name), "#9dff9d")
+
 func _cmd_tele(parts: PackedStringArray):
 
 	if not Server.is_admin:
@@ -460,7 +468,7 @@ func _cmd_tele(parts: PackedStringArray):
 		return
 
 	if parts.size() < 2:
-		_err("Dùng: /tele <npc>   (NPC: " + ", ".join(NpcManager.NPC_IDS) + ")")
+		_err("Dùng: /tp npc <npc>   (NPC: " + ", ".join(NpcManager.NPC_IDS) + ")")
 		return
 
 	# tìm id không phân biệt hoa thường
@@ -493,46 +501,52 @@ func _cmd_tele(parts: PackedStringArray):
 
 	var target_map := str(entry.get("map", ""))
 
-	# ===== CÙNG MAP =====
-	if target_map == str(ctx.map):
-		var node = NpcManager.get_npc_node(id)
-		var pos: Vector2 = node.global_position if node != null else NpcManager.resolve_pos(id, entry)
-		_tele_to(player, pos)
-		_sys("Đã tới chỗ %s" % id, "#9dff9d")
-		return
-
-	# ===== KHÁC MAP =====
 	var path := _map_path(target_map)
-
-	_sys("%s đang ở %s, đang chuyển map..." % [id, target_map])
-	Server.request_change_map(path, "")   # spawn rỗng -> Client dùng player_data.pos
-
-	# đợi map load + NPC spawn rồi dịch sát NPC
-	await get_tree().create_timer(1.0).timeout
-
-	var p = SceneManager.player
-	var npc = NpcManager.get_npc_node(id)
-	if p != null and is_instance_valid(p) and npc != null:
-		_tele_to(p, npc.global_position)
-		_sys("Đã tới chỗ %s" % id, "#9dff9d")
-	else:
-		_err("Đã chuyển map nhưng chưa thấy %s (đợi NPC spawn rồi gõ lại /tele)" % id)
+	if path.is_empty():
+		_err("Không tìm thấy map của NPC: " + target_map)
+		return
+	if Client.changing_map:
+		_err("Đang chuyển map")
+		return
+	var current := get_tree().current_scene
+	if current == null or not Net.same_map(current.scene_file_path, path):
+		_sys("%s đang ở %s, đang chuyển map..." % [id, target_map])
+		Server.request_change_map(path, "")
+	# Wait for actual scene and authoritative NPC node, not a fixed one-second delay.
+	var deadline := Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		if not is_instance_valid(SceneManager.player):
+			return
+		current = get_tree().current_scene
+		if Client.changing_map or current == null or not Net.same_map(current.scene_file_path, path):
+			continue
+		var npc = NpcManager.get_npc_node(id)
+		if is_instance_valid(npc) and current.is_ancestor_of(npc):
+			_tele_to(SceneManager.player, npc.global_position)
+			_sys("Đã tới chỗ %s" % id, "#9dff9d")
+			return
+	_err("Chưa thấy %s ở map đích. Kiểm tra lịch NPC rồi dùng lại /tp npc." % id)
 
 func _tele_to(player, pos: Vector2):
-	player.global_position = pos + Vector2(20, 0)   # đứng cạnh, không đè lên NPC
+	player.global_position = pos + Vector2(20, 0)
 	player.velocity = Vector2.ZERO
+	player.reset_physics_interpolation()
 	if player.has_method("snap_camera"):
 		player.snap_camera()
+	Server.request_save_position(player.global_position.round(), Net.my_map, true)
 
 
-# Không có scene map -> mặc định Forest
 func _map_path(map_name: String) -> String:
-	for dir in ["res://scn/Maps/", "res://scn/House/Interior/"]:
-		for n in [map_name, map_name.to_lower()]:
-			var p := "%s%s.tscn" % [dir, n]
-			if ResourceLoader.exists(p):
-				return p
-	return "res://scn/Maps/forest.tscn"
+	var key := map_name.to_lower()
+	if TP_MAPS.has(key):
+		return Net.canonical_map(str(TP_MAPS[key].path))
+	for folder: String in ["res://scn/Maps/", "res://scn/House/Interior/"]:
+		var path := Net.canonical_map(folder + map_name + ".tscn")
+		if not path.is_empty():
+			return path
+	return ""
+
 func _cmd_time(parts: PackedStringArray):
 
 	if not Server.is_admin:

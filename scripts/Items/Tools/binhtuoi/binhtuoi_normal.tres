@@ -12,13 +12,13 @@ region = Rect2(0, 0, 64, 64)
 atlas = ExtResource("3_2d1il")
 region = Rect2(64, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_05x7q"]
-atlas = ExtResource("3_2d1il")
-region = Rect2(128, 0, 64, 64)
-
 [sub_resource type="AtlasTexture" id="AtlasTexture_b51uw"]
 atlas = ExtResource("3_2d1il")
 region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_05x7q"]
+atlas = ExtResource("3_2d1il")
+region = Rect2(128, 0, 64, 64)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_fgocd"]
 atlas = ExtResource("3_2d1il")
@@ -78,10 +78,10 @@ animations = [{
 "texture": SubResource("AtlasTexture_yaus8")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_05x7q")
+"texture": SubResource("AtlasTexture_b51uw")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_b51uw")
+"texture": SubResource("AtlasTexture_05x7q")
 }],
 "loop": false,
 "name": &"use_water_down",
@@ -149,4 +149,6 @@ type = 4
 tool_type = 4
 use_anim = "water"
 tool_frames = SubResource("SpriteFrames_ndmol")
+grip = Vector2(14, 4)
+icon_angle = 135.0
 metadata/_custom_type_script = "uid://crd5bdjovw4hg"

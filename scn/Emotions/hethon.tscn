@@ -1,0 +1,42 @@
+[gd_scene format=3 uid="uid://qwwyeayp4krn"]
+
+[ext_resource type="Texture2D" uid="uid://e68ec8wf2rmq" path="res://Assest/Icons/chamthan.png" id="1_itj5g"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hy2ln"]
+atlas = ExtResource("1_itj5g")
+region = Rect2(0, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_q11ro"]
+atlas = ExtResource("1_itj5g")
+region = Rect2(32, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lv4ay"]
+atlas = ExtResource("1_itj5g")
+region = Rect2(64, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_kb4cb"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hy2ln")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_q11ro")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lv4ay")
+}],
+"loop": true,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="Emotion" type="Node2D" unique_id=1945338268]
+texture_filter = 1
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=189746119]
+sprite_frames = SubResource("SpriteFrames_kb4cb")
+autoplay = "default"

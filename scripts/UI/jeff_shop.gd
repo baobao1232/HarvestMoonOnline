@@ -6,6 +6,7 @@ const PREVIEW_CATALOG := {
 }
 
 var _preview := false
+var _shop_season := -1
 var _catalog := {}
 var _prices := {}
 var _entries: Array[Dictionary] = []
@@ -42,15 +43,23 @@ func _ready():
 
 func _load_live_catalog():
 	if not _preview and UIManager.current_ui == self:
+		_shop_season = TimeManager.season if TimeManager.synced else -1
 		_request_shop("jeff_list")
 
 
 func start_preview():
 	_preview = true
-	_catalog = PREVIEW_CATALOG
+	_catalog = PREVIEW_CATALOG.duplicate()
+	var catalog_path := "res://scripts/UI/jeff_preview_catalog.json"
+	var loaded_catalog := false
+	if FileAccess.file_exists(catalog_path):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(catalog_path))
+		if parsed is Dictionary:
+			_catalog = parsed
+			loaded_catalog = true
 	for id in ItemDb.items:
 		_prices[id] = ItemDb.items[id].price
-	_set_status("Chế độ test giao diện")
+	_set_status("Test: catalog Jeff (không giao dịch)" if loaded_catalog else "Test: catalog cũ; chạy cập nhật Jeff.")
 	_refresh()
 
 
@@ -208,6 +217,9 @@ func _append_entry(id: String, price: int, slot: int, maximum: int):
 	var item: ItemData = ItemDb.items.get(id)
 	if item == null or price <= 0:
 		return
+	if _buy and _preview and item.type == ItemData.ItemType.SEED:
+		if not TimeManager.synced or not item.seasons.has(TimeManager.season):
+			return
 	var category := 4
 	match item.type:
 		ItemData.ItemType.SEED: category = 1
@@ -348,6 +360,15 @@ func _close():
 func _process(_delta):
 	if UIManager.current_ui != self:
 		return
+	if TimeManager.synced and _shop_season != TimeManager.season and _pending.is_empty():
+		_shop_season = TimeManager.season
+		if _preview:
+			_refresh()
+		else:
+			_catalog.clear()
+			_refresh()
+			_order.clear()
+			_request_shop("jeff_list")
 	if not Input.is_action_pressed("interact"):
 		_armed = true
 	var pad = get_tree().get_first_node_in_group("dpad")

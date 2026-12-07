@@ -1,0 +1,42 @@
+[gd_scene format=3 uid="uid://cnqy567847f3y"]
+
+[ext_resource type="Texture2D" uid="uid://dc8x2arn56h6f" path="res://Assest/Icons/Emotions/Ngu.png" id="1_lw0ji"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_60kp6"]
+atlas = ExtResource("1_lw0ji")
+region = Rect2(0, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kfnxx"]
+atlas = ExtResource("1_lw0ji")
+region = Rect2(32, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ukwfv"]
+atlas = ExtResource("1_lw0ji")
+region = Rect2(64, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_w30ec"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_60kp6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kfnxx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ukwfv")
+}],
+"loop": true,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="Emotion" type="Node2D" unique_id=334273080]
+texture_filter = 1
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1496437334]
+sprite_frames = SubResource("SpriteFrames_w30ec")
+autoplay = "default"

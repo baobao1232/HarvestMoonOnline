@@ -1,0 +1,18 @@
+{
+	"res://scn/animals/soc.tscn": {
+		"alert": "alert",
+		"anger_at": 80.0,
+		"angry": "",
+		"angry_time": 1.0,
+		"chase_range": 120.0,
+		"cooldown": 1.0,
+		"duration": 2.0,
+		"fear": "alert",
+		"fear_at": 30.0,
+		"lost": "",
+		"personality": "shy",
+		"react": false,
+		"stress_decay": 5.0,
+		"stress_gain": 10.0
+	}
+}

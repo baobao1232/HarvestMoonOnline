@@ -1,0 +1,42 @@
+[gd_scene format=3 uid="uid://027y2kk25yc1"]
+
+[ext_resource type="Texture2D" uid="uid://k1gts31ttgjs" path="res://Assest/Icons/Emotions/VuiVe.png" id="1_xampc"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2ffno"]
+atlas = ExtResource("1_xampc")
+region = Rect2(0, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cp3i5"]
+atlas = ExtResource("1_xampc")
+region = Rect2(32, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sbl33"]
+atlas = ExtResource("1_xampc")
+region = Rect2(64, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_4hrr0"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2ffno")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cp3i5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sbl33")
+}],
+"loop": true,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="Emotion" type="Node2D" unique_id=957491073]
+texture_filter = 1
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=2073527223]
+sprite_frames = SubResource("SpriteFrames_4hrr0")
+autoplay = "default"

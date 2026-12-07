@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://b6knenlck31gr"]
+
+[ext_resource type="Texture2D" uid="uid://bh246i16xkhsm" path="res://Assest/Crops/caytrong/bingo/bingo1.png" id="1_lgpm8"]
+[ext_resource type="Texture2D" uid="uid://cuuyn2js25hlp" path="res://Assest/Crops/hatgiong_trendat.png" id="1_lppwh"]
+[ext_resource type="Texture2D" uid="uid://cqg7heffvpnee" path="res://Assest/Crops/caytrong/bingo/bingo2.png" id="2_lppwh"]
+[ext_resource type="Texture2D" uid="uid://ctg8s5jhtmxa4" path="res://Assest/Crops/caytrong/bingo/bingo3.png" id="3_aqx0m"]
+[ext_resource type="Texture2D" uid="uid://dxjg211qkeihb" path="res://Assest/Crops/caytrong/bingo/bingo4.png" id="4_iaijh"]
+[ext_resource type="Resource" uid="uid://bnv5xsf0bvtho" path="res://scripts/Items/bingo.tres" id="5_fyisf"]
+[ext_resource type="Texture2D" uid="uid://ce4rrn6gsjbdh" path="res://Assest/Crops/caytrong/bingo/bingo_seed.png" id="6_e1nnj"]
+[ext_resource type="Script" uid="uid://crd5bdjovw4hg" path="res://scripts/ItemData.gd" id="7_jndas"]
+
+[resource]
+script = ExtResource("7_jndas")
+id = "bingo_s"
+name = "Hạt giống bí ngô"
+icon = ExtResource("6_e1nnj")
+description = "Hạt giống bí ngô"
+type = 5
+crop_textures = Array[Texture2D]([ExtResource("1_lppwh"), ExtResource("1_lgpm8"), ExtResource("2_lppwh"), ExtResource("3_aqx0m"), ExtResource("4_iaijh")])
+grow_days = Array[int]([5, 5, 3])
+harvest_item = ExtResource("5_fyisf")
+seasons = Array[int]([1, 2])

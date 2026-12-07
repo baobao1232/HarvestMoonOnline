@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://bnv5xsf0bvtho"]
+
+[ext_resource type="Texture2D" uid="uid://dff8h3hmxgkrq" path="res://Assest/Crops/caytrong/bingo/bingo_item.png" id="1_ewyt2"]
+[ext_resource type="Script" uid="uid://crd5bdjovw4hg" path="res://scripts/ItemData.gd" id="2_ksguh"]
+
+[resource]
+script = ExtResource("2_ksguh")
+id = "bingo"
+name = "Bí ngô"
+icon = ExtResource("1_ewyt2")
+description = "Quả bí ngô"
+price = 1
+energy_restore = 1

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://cnevkm6hi26vc"]
+
+[ext_resource type="Script" uid="uid://crd5bdjovw4hg" path="res://scripts/ItemData.gd" id="1"]
+[ext_resource type="Resource" path="res://scripts/Items/Crops/FC04/duachuot.tres" id="3"]
+[ext_resource type="Texture2D" uid="uid://cuuyn2js25hlp" path="res://Assest/Crops/hatgiong_trendat.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://dbjdxknxcio06" path="res://Assest/Crops/caytrong/duachuot/duachuot1.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://bmbwwwu3f7n8e" path="res://Assest/Crops/caytrong/duachuot/duachuot2.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://b3j7u0t2dxklj" path="res://Assest/Crops/caytrong/duachuot/duachuot3.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://2p2waxab604a" path="res://Assest/Crops/caytrong/duachuot/duachuot_seed.png" id="7_pdwbx"]
+[ext_resource type="Texture2D" uid="uid://blc86ujda470l" path="res://Assest/Crops/caytrong/duachuot/duachuot4.png" id="8"]
+
+[resource]
+script = ExtResource("1")
+id = "duachuot_s"
+name = "Hạt giống dưa leo"
+icon = ExtResource("7_pdwbx")
+description = "Hạt giống dưa leo."
+max_stack = 10
+price = 75
+type = 5
+crop_textures = Array[Texture2D]([ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8")])
+grow_days = Array[int]([1, 2, 2])
+harvest_item = ExtResource("3")
+regrow = true
+regrow_days = 2
+seasons = Array[int]([0])
+tags = Array[int]([3])

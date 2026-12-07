@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://cdtlth87lis3m"]
+
+[ext_resource type="Script" uid="uid://crd5bdjovw4hg" path="res://scripts/ItemData.gd" id="1"]
+[ext_resource type="Resource" path="res://scripts/Items/Crops/FC04/hanhtay.tres" id="3"]
+[ext_resource type="Texture2D" uid="uid://cuuyn2js25hlp" path="res://Assest/Crops/hatgiong_trendat.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://c6ovmpekjgiqw" path="res://Assest/Crops/caytrong/hanhtay/hanhtay1.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://uehrcwi5ckef" path="res://Assest/Crops/caytrong/hanhtay/hanhtay2.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://bp1epc8b1a38s" path="res://Assest/Crops/caytrong/hanhtay/hanhtay_seed.png" id="6_y01qs"]
+[ext_resource type="Texture2D" uid="uid://btg6c11i3uuvo" path="res://Assest/Crops/caytrong/hanhtay/hanhtay3.png" id="7"]
+
+[resource]
+script = ExtResource("1")
+id = "hanhtay_s"
+name = "Hạt giống hành tây"
+icon = ExtResource("6_y01qs")
+description = "Hạt giống hành tây."
+max_stack = 10
+price = 50
+type = 5
+crop_textures = Array[Texture2D]([ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7")])
+grow_days = Array[int]([2, 2])
+harvest_item = ExtResource("3")
+seasons = Array[int]([1])
+tags = Array[int]([3])

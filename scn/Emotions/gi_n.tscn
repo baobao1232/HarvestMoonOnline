@@ -1,0 +1,26 @@
+[gd_scene format=3 uid="uid://nefj8rklfeu3"]
+
+[ext_resource type="Texture2D" uid="uid://cmuaqqxenbvwv" path="res://Assest/Icons/Emotions/Gian.png" id="1_vn0w0"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e8aua"]
+atlas = ExtResource("1_vn0w0")
+region = Rect2(0, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_wyat2"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e8aua")
+}],
+"loop": true,
+"name": &"default",
+"speed": 1.0
+}]
+
+[node name="Emotion" type="Node2D" unique_id=761262182]
+texture_filter = 1
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=902435927]
+sprite_frames = SubResource("SpriteFrames_wyat2")
+autoplay = "default"

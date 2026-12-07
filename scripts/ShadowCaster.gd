@@ -12,6 +12,14 @@ enum ShadowType {
 @export var trunk_path : NodePath
 @export var foot_path : NodePath
 @export var anchor_to_sprite_feet := false
+# Opt-in for editor-built animals/NPCs; legacy shadows keep their original behavior.
+@export var anchor_to_marker_pixels := false
+# Manual orientation overrides for marker-anchored entity shadows only.
+@export var marker_flip_x := false
+@export var marker_flip_y := false
+@export var marker_rotation_degrees: float = 0.0
+@export var marker_scale_x: float = 1.0
+@export var marker_scale_y: float = 1.0
 
 # ----- giữ lại để scene cũ không mất giá trị -----
 @export var length_max : float = 0.0
@@ -33,6 +41,8 @@ var target
 var trunk
 var foot
 var _frame_bottom_padding := {}
+var _marker_contacts: Dictionary = {}
+var _marker_top_contacts: Dictionary = {}
 var _lamp_revision := -1
 var _lamp_base := Vector2.INF
 var _cached_lamp := {}
@@ -83,7 +93,16 @@ func _process(_delta):
 		return
 
 	offset = Vector2(0, -texture.get_height() * 0.5)
-	if anchor_to_sprite_feet:
+	var marker_mode: bool = anchor_to_marker_pixels and foot != null
+	var source_flip_x: bool = bool(target.flip_h) != (target.scale.x < 0.0)
+	var source_flip_y: bool = bool(target.flip_v) != (target.scale.y < 0.0)
+	if marker_mode:
+		var contact: Vector2 = _marker_contact(texture, source_flip_y)
+		# The transform handles flips around the contact. Do not also flip the Sprite2D.
+		flip_h = false
+		flip_v = false
+		offset = texture.get_size() * 0.5 - contact
+	elif anchor_to_sprite_feet:
 		offset.y += _bottom_padding(texture)
 
 	var base: Vector2 = get_base_position()
@@ -122,11 +141,10 @@ func _process(_delta):
 		# dấu "-" vì local y của đỉnh là âm
 		var y_axis: Vector2 = -dir_l * len_k
 
-		global_transform = Transform2D(
-			x_axis,
-			y_axis,
-			base
-		)
+		if marker_mode:
+			x_axis = _marker_axis(x_axis, source_flip_x, marker_flip_x, marker_scale_x, marker_rotation_degrees)
+			y_axis = _marker_axis(y_axis, source_flip_y, marker_flip_y, marker_scale_y, marker_rotation_degrees)
+		global_transform = Transform2D(x_axis, y_axis, base)
 		modulate.a = lamp_alpha * lamp.k * lamp.k
 		visible = true
 		return
@@ -136,18 +154,20 @@ func _process(_delta):
 
 	# Bóng player luôn bắt đầu sát chân
 	var origin: Vector2 = base
-	if not anchor_to_sprite_feet:
+	if not anchor_to_sprite_feet and not (anchor_to_marker_pixels and foot != null):
 		origin += dir * push
 		origin.y += -1.0 if shadow_type == ShadowType.PLAYER else foot_offset
 
 	var sx2: float = dir.x * lerpf(skew_max, skew_min, h)
 	var sy: float = lerpf(min_flatten, flatten, absf(dir.y)) * lerpf(1.0, 0.6, h)
 
-	global_transform = Transform2D(
-		Vector2(w, 0.0),
-		Vector2(-sx2, -sy),
-		origin
-	)
+	var x_axis := Vector2(w, 0.0)
+	var y_axis := Vector2(-sx2, -sy)
+	if marker_mode:
+		# Preserve sprite orientation in daylight; sunlight still controls shear and flattening.
+		x_axis = _marker_axis(x_axis, source_flip_x, marker_flip_x, marker_scale_x, marker_rotation_degrees)
+		y_axis = _marker_axis(Vector2(-sx2, sy), source_flip_y, marker_flip_y, marker_scale_y, marker_rotation_degrees)
+	global_transform = Transform2D(x_axis, y_axis, origin)
 
 	modulate.a = lerpf(alpha_low, alpha_high, h)
 	visible = true
@@ -156,6 +176,8 @@ func _process(_delta):
 # BASE POSITION
 # ===============================
 func get_base_position() -> Vector2:
+	if anchor_to_marker_pixels and foot != null:
+		return foot.global_position
 
 	match shadow_type:
 
@@ -214,3 +236,32 @@ func _find_lamp(base: Vector2) -> Dictionary:
 		_lamp_revision = ShadowManager.lamp_revision
 		_lamp_base = base
 	return _cached_lamp
+
+func _marker_axis(axis: Vector2, source_flip: bool, manual_flip: bool, factor: float, degrees: float) -> Vector2:
+	return (axis * maxf(0.01, factor) * (-1.0 if source_flip != manual_flip else 1.0)).rotated(deg_to_rad(degrees))
+
+func _marker_contact(frame: Texture2D, top: bool = false) -> Vector2:
+	var cache: Dictionary = _marker_top_contacts if top else _marker_contacts
+	if not cache.has(frame):
+		cache[frame] = _shadow_contact(frame, top)
+	return cache[frame]
+
+# Bottom edge of the lowest visible pixel nearest the horizontal center.
+func _shadow_contact(tex: Texture2D, top: bool = false) -> Vector2:
+	var image: Image = tex.get_image()
+	if image == null or image.is_empty():
+		return Vector2(tex.get_width() * 0.5, 0.0 if top else tex.get_height())
+	if image.is_compressed() and image.decompress() != OK:
+		return Vector2(tex.get_width() * 0.5, 0.0 if top else tex.get_height())
+	var bounds: Rect2i = image.get_used_rect()
+	if not bounds.has_area():
+		return Vector2(tex.get_width() * 0.5, 0.0 if top else tex.get_height())
+	var y: int = bounds.position.y if top else bounds.end.y - 1
+	var mid: float = image.get_width() * 0.5
+	var best: float = mid
+	var distance: float = INF
+	for x in range(bounds.position.x, bounds.end.x):
+		if image.get_pixel(x, y).a > 0.0 and absf(x + 0.5 - mid) < distance:
+			best = x + 0.5
+			distance = absf(best - mid)
+	return Vector2(best, float(y) if top else y + 1.0)

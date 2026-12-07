@@ -1,0 +1,42 @@
+[gd_scene format=3 uid="uid://bfcaxplfufyol"]
+
+[ext_resource type="Texture2D" uid="uid://cqb2tl2n1dktl" path="res://Assest/Icons/Emotions/YeuThich.png" id="1_v65ij"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e3s6y"]
+atlas = ExtResource("1_v65ij")
+region = Rect2(0, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_snw4j"]
+atlas = ExtResource("1_v65ij")
+region = Rect2(32, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6envh"]
+atlas = ExtResource("1_v65ij")
+region = Rect2(64, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_wdsqa"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e3s6y")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_snw4j")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6envh")
+}],
+"loop": true,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="Emotion" type="Node2D" unique_id=1791168312]
+texture_filter = 1
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=190567531]
+sprite_frames = SubResource("SpriteFrames_wdsqa")
+autoplay = "default"

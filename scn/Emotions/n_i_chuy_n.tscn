@@ -1,0 +1,42 @@
+[gd_scene format=3 uid="uid://bj7w7hvqnniao"]
+
+[ext_resource type="Texture2D" uid="uid://q52o0gkfl4ul" path="res://Assest/Icons/Emotions/NoiChuyen.png" id="1_yaji7"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5fh1c"]
+atlas = ExtResource("1_yaji7")
+region = Rect2(0, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0nbw8"]
+atlas = ExtResource("1_yaji7")
+region = Rect2(32, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_adcd6"]
+atlas = ExtResource("1_yaji7")
+region = Rect2(64, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_i6scw"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5fh1c")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0nbw8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_adcd6")
+}],
+"loop": true,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="Emotion" type="Node2D" unique_id=812787638]
+texture_filter = 1
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1787313455]
+sprite_frames = SubResource("SpriteFrames_i6scw")
+autoplay = "default"

@@ -75,6 +75,7 @@ func _add(it):
 		entry["type"] = "seed"
 	elif t == 0 and (TAG_FOOD in it.tags):
 		entry["type"] = "food"
+		entry["energy_restore"] = maxi(0, int(it.energy_restore))
 	else:
 		entry["type"] = TYPES[t]
 

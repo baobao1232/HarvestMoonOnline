@@ -1,0 +1,172 @@
+[gd_scene format=3 uid="uid://cgfn4wajxw0xc"]
+
+[ext_resource type="Texture2D" uid="uid://m2pim21cunfw" path="res://Assest/Character/Animals/wild/snake/down.png" id="1_hpa53"]
+[ext_resource type="Texture2D" uid="uid://cb0ief6g8254g" path="res://Assest/Character/Animals/wild/snake/dedoa.png" id="2_7tv0e"]
+[ext_resource type="Texture2D" uid="uid://dxrewaqfu1s5l" path="res://Assest/Character/Animals/wild/snake/left.png" id="2_ib8oh"]
+[ext_resource type="Texture2D" uid="uid://dia2txk4umjwf" path="res://Assest/Character/Animals/wild/snake/right.png" id="3_7tv0e"]
+[ext_resource type="Texture2D" uid="uid://u4mu5yysvbpp" path="res://Assest/Character/Animals/wild/snake/up.png" id="4_yq1br"]
+[ext_resource type="Script" uid="uid://dn3cau67mbglh" path="res://scripts/ShadowCaster.gd" id="5_ib8oh"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7tv0e"]
+atlas = ExtResource("1_hpa53")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yq1br"]
+atlas = ExtResource("1_hpa53")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1wdoe"]
+atlas = ExtResource("1_hpa53")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ytlge"]
+atlas = ExtResource("2_7tv0e")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_h82k8"]
+atlas = ExtResource("2_ib8oh")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v7ljt"]
+atlas = ExtResource("2_ib8oh")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hy3xn"]
+atlas = ExtResource("2_ib8oh")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_woypo"]
+atlas = ExtResource("3_7tv0e")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tnegv"]
+atlas = ExtResource("3_7tv0e")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nr4br"]
+atlas = ExtResource("3_7tv0e")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_p7yxe"]
+atlas = ExtResource("4_yq1br")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nhtyh"]
+atlas = ExtResource("4_yq1br")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_becj8"]
+atlas = ExtResource("4_yq1br")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_3fqf3"]
+animations = [{
+"frames": [],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7tv0e")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yq1br")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1wdoe")
+}],
+"loop": true,
+"name": &"down",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ytlge")
+}],
+"loop": true,
+"name": &"khe",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_h82k8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v7ljt")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hy3xn")
+}],
+"loop": true,
+"name": &"left",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_woypo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tnegv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nr4br")
+}],
+"loop": true,
+"name": &"right",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_p7yxe")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nhtyh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_becj8")
+}],
+"loop": true,
+"name": &"up",
+"speed": 6.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_3fqf3"]
+size = Vector2(5, 10)
+
+[node name="snake" type="CharacterBody2D" unique_id=1989225332]
+texture_filter = 1
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1772740648]
+position = Vector2(0, -16)
+sprite_frames = SubResource("SpriteFrames_3fqf3")
+
+[node name="NameLabel" type="Label" parent="." unique_id=688792218]
+offset_left = -5.12
+offset_top = -31.19
+offset_right = 42.88
+offset_bottom = -8.190001
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 6
+text = "Rắn"
+horizontal_alignment = 1
+metadata/hvm_builder = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1055145401]
+position = Vector2(-0.12, -16.81)
+shape = SubResource("RectangleShape2D_3fqf3")
+metadata/hvm_builder = true
+
+[node name="Marker2D" type="Marker2D" parent="." unique_id=677232551]
+position = Vector2(-0.12, -12.69)
+metadata/hvm_builder = true
+
+[node name="Shadow" type="Sprite2D" parent="." unique_id=1336541172]
+z_index = -1
+script = ExtResource("5_ib8oh")
+target_path = NodePath("../AnimatedSprite2D")
+foot_path = NodePath("../Marker2D")
+anchor_to_marker_pixels = true
+flatten = 1.0
+metadata/hvm_builder = true

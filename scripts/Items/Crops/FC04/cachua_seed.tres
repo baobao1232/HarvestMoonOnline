@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://d1rr6cy75y4ms"]
+
+[ext_resource type="Script" uid="uid://crd5bdjovw4hg" path="res://scripts/ItemData.gd" id="1"]
+[ext_resource type="Resource" path="res://scripts/Items/Crops/FC04/cachua.tres" id="3"]
+[ext_resource type="Texture2D" uid="uid://cuuyn2js25hlp" path="res://Assest/Crops/hatgiong_trendat.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://dpx3wo1rjy0r2" path="res://Assest/Crops/caytrong/cachua/cachua1.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://x2ewgwx58y3l" path="res://Assest/Crops/caytrong/cachua/cachua2.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://bddh8vbxtx4r6" path="res://Assest/Crops/caytrong/cachua/cachua3.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://belbnk0ljhqpe" path="res://Assest/Crops/caytrong/cachua/cachua4.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://yrpn3uss8n3q" path="res://Assest/Crops/caytrong/cachua/cachua_seed.png" id="8_cf1m7"]
+[ext_resource type="Texture2D" uid="uid://cqqvh0t6qudwo" path="res://Assest/Crops/caytrong/cachua/cachua5.png" id="9"]
+
+[resource]
+script = ExtResource("1")
+id = "cachua_s"
+name = "Hạt giống cà chua"
+icon = ExtResource("8_cf1m7")
+description = "Hạt giống cà chua."
+max_stack = 10
+price = 90
+type = 5
+crop_textures = Array[Texture2D]([ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9")])
+grow_days = Array[int]([1, 2, 2, 2])
+harvest_item = ExtResource("3")
+regrow = true
+regrow_days = 3
+seasons = Array[int]([1])
+tags = Array[int]([3])

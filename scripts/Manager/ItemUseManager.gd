@@ -80,6 +80,7 @@ static func use_item(player, item, _slot = null):
 							"amount": int(r["amount"]),
 							"pos": Vector2(r["x"], r["y"]),
 							"id": int(r["drop_id"]),
+							"map": str(r.get("drop_map", "")),
 							"auto": true
 						})
 			)

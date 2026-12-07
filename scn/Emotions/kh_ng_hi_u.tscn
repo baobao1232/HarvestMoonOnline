@@ -1,0 +1,42 @@
+[gd_scene format=3 uid="uid://dfhnf4lr7r4y6"]
+
+[ext_resource type="Texture2D" uid="uid://dlpfv1y5ficee" path="res://Assest/Icons/Emotions/ChamHoi.png" id="1_gvt3e"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cxy8g"]
+atlas = ExtResource("1_gvt3e")
+region = Rect2(0, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_myjm5"]
+atlas = ExtResource("1_gvt3e")
+region = Rect2(32, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7mn0v"]
+atlas = ExtResource("1_gvt3e")
+region = Rect2(64, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_kr0ff"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cxy8g")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_myjm5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7mn0v")
+}],
+"loop": true,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="Emotion" type="Node2D" unique_id=246434803]
+texture_filter = 1
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=965151302]
+sprite_frames = SubResource("SpriteFrames_kr0ff")
+autoplay = "default"

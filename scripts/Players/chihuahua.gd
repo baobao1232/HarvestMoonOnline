@@ -1,6 +1,11 @@
 extends CharacterBody2D
 
-const SHEET := preload("res://Assest/Character/Animals/chihuahua.png")
+const SHEETS: Array[Texture2D] = [
+	preload("res://Assest/Character/Animals/pet/chihuahua/right.png"),
+	preload("res://Assest/Character/Animals/pet/chihuahua/left.png"),
+	preload("res://Assest/Character/Animals/pet/chihuahua/up.png"),
+	preload("res://Assest/Character/Animals/pet/chihuahua/down.png"),
+]
 const FOLLOW_DISTANCE := 23.0
 
 var companion_owner: CharacterBody2D
@@ -39,8 +44,8 @@ func _ready():
 		_sprite.sprite_frames.add_animation(direction)
 		for column in 4:
 			var atlas := AtlasTexture.new()
-			atlas.atlas = SHEET
-			atlas.region = Rect2(column * 32, row * 32, 32, 32)
+			atlas.atlas = SHEETS[row]
+			atlas.region = Rect2(column * 32, 0, 32, 32)
 			_sprite.sprite_frames.add_frame(direction, atlas)
 	_sprite.animation = &"3"
 	add_child(_sprite)

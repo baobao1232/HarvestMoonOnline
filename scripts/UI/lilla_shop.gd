@@ -2,9 +2,9 @@ extends "res://scripts/UI/jeff_shop.gd"
 
 const POULTRY := [
 	{"name": "Gà mái", "price": 1200, "description": "Gà trưởng thành. Sản phẩm: trứng gà.\nChuồng: Chuồng gà.",
-		"sheet": preload("res://Assest/Character/Animals/ga.png"), "region": Rect2i(0, 16, 32, 32)},
+		"sheet": preload("res://Assest/Character/Animals/farm/ga.png"), "region": Rect2i(0, 16, 32, 32)},
 	{"name": "Gà con", "price": 600, "description": "Cần nuôi lớn trước khi cho trứng.\nChuồng: Chuồng gà.",
-		"sheet": preload("res://Assest/Character/Animals/ga_con.png"), "region": Rect2i(0, 16, 32, 32)},
+		"sheet": preload("res://Assest/Character/Animals/farm/gacon/down.png"), "region": Rect2i(0, 0, 32, 32)},
 ]
 
 const COLUMNS := 4

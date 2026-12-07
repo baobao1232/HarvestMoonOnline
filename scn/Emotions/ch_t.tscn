@@ -1,0 +1,26 @@
+[gd_scene format=3 uid="uid://ct7paldibtl0k"]
+
+[ext_resource type="Texture2D" uid="uid://d2se82dj2spch" path="res://Assest/Icons/Emotions/Dead.png" id="1_24un1"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b4eyq"]
+atlas = ExtResource("1_24un1")
+region = Rect2(0, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_byl7i"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_b4eyq")
+}],
+"loop": true,
+"name": &"default",
+"speed": 1.0
+}]
+
+[node name="Emotion" type="Node2D" unique_id=1856231858]
+texture_filter = 1
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=828125640]
+sprite_frames = SubResource("SpriteFrames_byl7i")
+autoplay = "default"

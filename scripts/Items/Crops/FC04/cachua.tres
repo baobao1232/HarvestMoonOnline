@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/ItemData.gd" id="1"]
+[ext_resource type="Texture2D" path="res://Assest/Crops/caytrong/cachua/cachua_item.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "cachua"
+name = "Cà chua"
+icon = ExtResource("2")
+description = "Cà chua thu hoạch từ nông trại."
+price = 35
+energy_restore = 8
+need_water = false
+tags = Array[int]([0])

@@ -42,7 +42,11 @@ window/stretch/aspect="expand"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/grip_editor/plugin.cfg")
+enabled=PackedStringArray("res://addons/hvm_animal_editor/plugin.cfg", "res://addons/hvm_emotion_manager/plugin.cfg", "res://addons/hvm_item_manager/plugin.cfg", "res://addons/hvm_npc_editor/plugin.cfg", "res://addons/hvm_shop_manager/plugin.cfg")
+
+[gui]
+
+theme/default_font_multichannel_signed_distance_field=true
 
 [input]
 

@@ -3,7 +3,6 @@
 [ext_resource type="Texture2D" uid="uid://cgu2il68bn8co" path="res://Assest/Maps/Farm Map (Autumn).png" id="1_1xrin"]
 [ext_resource type="Script" uid="uid://dciyt2bv1m35" path="res://scripts/Maps/farm.gd" id="1_mdcsu"]
 [ext_resource type="Texture2D" uid="uid://dpta1bule4vdu" path="res://Assest/Buildings/chicken_house.png" id="3_r1v2c"]
-[ext_resource type="Texture2D" uid="uid://bsq25tfe3gvdn" path="res://Assest/Buildings/CoiXoayNuoc.png" id="4_hf0jr"]
 [ext_resource type="Script" uid="uid://c1evi4507st0i" path="res://scripts/Teleport.gd" id="5_hf0jr"]
 [ext_resource type="PackedScene" uid="uid://djrh5nd0j6eln" path="res://scn/Icons/Sign.tscn" id="5_iea4n"]
 
@@ -188,7 +187,6 @@ metadata/_edit_lock_ = true
 [node name="Sprite2D" type="Sprite2D" parent="YSort/Coixoaynuoc" unique_id=70018853]
 texture_filter = 1
 position = Vector2(-20, -23)
-texture = ExtResource("4_hf0jr")
 metadata/_edit_lock_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="YSort/Coixoaynuoc" unique_id=598100893]

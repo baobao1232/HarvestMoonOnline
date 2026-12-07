@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cylfj1gxh30ow"]
 
-[ext_resource type="Texture2D" uid="uid://biwrtwtx0ccfl" path="res://Assest/Buildings/house/Ann-House/Ann-House-Day.png" id="1_4yihv"]
-[ext_resource type="Texture2D" uid="uid://ba5cfaa8ijlye" path="res://Assest/Buildings/house/Ann-House/Ann-House-Day-Night.png" id="2_rjmh7"]
+[ext_resource type="Texture2D" path="res://Assest/Buildings/house/Market/Ann-House-Day.png" id="1_4yihv"]
+[ext_resource type="Texture2D" path="res://Assest/Buildings/house/Market/Ann-House-Day-Night.png" id="2_rjmh7"]
 
 [sub_resource type="Gradient" id="Gradient_4yihv"]
 colors = PackedColorArray(0.99289316, 0.99289316, 0.99289316, 1, 0, 0, 0, 1)

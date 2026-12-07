@@ -1,70 +1,73 @@
 [gd_scene format=3 uid="uid://b5d3wsj0nem17"]
 
-[ext_resource type="Texture2D" uid="uid://nb1d6cwny8cr" path="res://Assest/Character/Animals/ga_con.png" id="1_ymrut"]
+[ext_resource type="Texture2D" path="res://Assest/Character/Animals/farm/gacon/down.png" id="1_gacon"]
+[ext_resource type="Texture2D" path="res://Assest/Character/Animals/farm/gacon/left.png" id="2_gacon"]
+[ext_resource type="Texture2D" path="res://Assest/Character/Animals/farm/gacon/right.png" id="3_gacon"]
+[ext_resource type="Texture2D" path="res://Assest/Character/Animals/farm/gacon/up.png" id="4_gacon"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ymrut"]
-atlas = ExtResource("1_ymrut")
+atlas = ExtResource("1_gacon")
 region = Rect2(32, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_vqbud"]
-atlas = ExtResource("1_ymrut")
+atlas = ExtResource("1_gacon")
 region = Rect2(0, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_g0ne2"]
-atlas = ExtResource("1_ymrut")
+atlas = ExtResource("1_gacon")
 region = Rect2(64, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_jpm8s"]
-atlas = ExtResource("1_ymrut")
+atlas = ExtResource("1_gacon")
 region = Rect2(96, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_2cavu"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(32, 32, 32, 32)
+atlas = ExtResource("2_gacon")
+region = Rect2(32, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_3xcgu"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(0, 32, 32, 32)
+atlas = ExtResource("2_gacon")
+region = Rect2(0, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_r744f"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(64, 32, 32, 32)
+atlas = ExtResource("2_gacon")
+region = Rect2(64, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_j7p26"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(96, 32, 32, 32)
+atlas = ExtResource("2_gacon")
+region = Rect2(96, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_k8m8s"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(32, 64, 32, 32)
+atlas = ExtResource("3_gacon")
+region = Rect2(32, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_s4k3d"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(0, 64, 32, 32)
+atlas = ExtResource("3_gacon")
+region = Rect2(0, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_owyqb"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(64, 64, 32, 32)
+atlas = ExtResource("3_gacon")
+region = Rect2(64, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ks06u"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(96, 64, 32, 32)
+atlas = ExtResource("3_gacon")
+region = Rect2(96, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_filtj"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(32, 96, 32, 32)
+atlas = ExtResource("4_gacon")
+region = Rect2(32, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_yh3ul"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(0, 96, 32, 32)
+atlas = ExtResource("4_gacon")
+region = Rect2(0, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_5poa3"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(64, 96, 32, 32)
+atlas = ExtResource("4_gacon")
+region = Rect2(64, 0, 32, 32)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ptqo1"]
-atlas = ExtResource("1_ymrut")
-region = Rect2(96, 96, 32, 32)
+atlas = ExtResource("4_gacon")
+region = Rect2(96, 0, 32, 32)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_yh3ul"]
 animations = [{

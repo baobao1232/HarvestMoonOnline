@@ -317,6 +317,8 @@ func _equip(key: String, item_id: String):
 func show_action_menu():
 
 	UIManager.input_mode = "inventory_action"
+	hold_time = 0.0
+	is_holding = false
 
 	# ===============================
 	# CREATE
@@ -561,7 +563,7 @@ func move_input(dir: Vector2):
 
 	if mode == "select":
 		move_grid(dir)
-	else:
+	elif mode == "action":
 		move_action(dir)
 
 
@@ -609,46 +611,16 @@ func move_grid(dir: Vector2):
 		update_selector()
 
 
-var last_action_dir := 0
-var action_input_locked := false
-
-var action_pressed := false
-
 func move_action(dir: Vector2):
-
-	if action_menu == null or not is_instance_valid(action_menu):
+	if not is_instance_valid(action_menu) or not action_menu.visible:
 		return
-
-	# ===== DEBUG =====
-	if Input.is_action_just_pressed("ui_down"):
-		Dbg.p("JUST DOWN FRAME")
-	if Input.is_action_just_pressed("ui_up"):
-		Dbg.p("JUST UP FRAME")
-
-	# ===============================
-	var is_press := false
-	var move_dir := 0
-
-	if Input.is_action_just_pressed("ui_down"):
-		is_press = true
-		move_dir = 1
-
-	elif Input.is_action_just_pressed("ui_up"):
-		is_press = true
-		move_dir = -1
-
-	if not is_press:
+	if absf(dir.y) < 0.5 or absf(dir.y) < absf(dir.x):
 		return
-
-	Dbg.p("MOVE TRIGGER:", move_dir, " | BEFORE:", action_index)
-
-	action_index += move_dir
-	action_index = clamp(action_index, 0, 2)
-
-	Dbg.p("AFTER:", action_index)
-
-	if action_menu.has_method("set_index"):
-		action_menu.set_index(action_index)
+	var next_index := clampi(action_index + (1 if dir.y > 0.0 else -1), 0, 2)
+	if next_index == action_index:
+		return
+	action_index = next_index
+	action_menu.set_index(action_index)
 # ===============================
 # INFO PANEL
 # ===============================
@@ -757,14 +729,16 @@ func _process(delta):
 	and UIManager.input_mode != "inventory_action":
 		return
 
+	if ignore_input:
+		return
+	var previous_mode := mode
 	handle_action()
-
-	# 🔥 TÁCH RIÊNG
-	if mode == "action":
-		var dpad = get_tree().get_first_node_in_group("dpad")
-		if dpad:
-			move_action(dpad.direction)
-	else:
+	# Do not route the same frame into another menu after A/B changes mode.
+	if ignore_input or mode != previous_mode:
+		return
+	if UIManager.input_mode not in ["inventory", "inventory_action"]:
+		return
+	if mode == "select" or mode == "action":
 		handle_dpad(delta)
 
 

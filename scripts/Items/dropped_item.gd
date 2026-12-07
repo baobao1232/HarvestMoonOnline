@@ -49,7 +49,7 @@ func _auto_pickup():
 
 	Server.api("pickup", {"drop_id": drop_id}, func(r):
 		pending = false
-		if r.get("ok", false) and is_instance_valid(self):
+		if r.get("ok", false) and is_instance_valid(self) and is_instance_valid(p):
 			start_pick_animation(p.global_position)
 	)
 	

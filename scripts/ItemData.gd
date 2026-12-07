@@ -12,6 +12,7 @@ class_name ItemData
 
 @export var max_stack : int = 99
 @export var price : int = 0
+@export var energy_restore : int = 0
 
 
 # ===============================

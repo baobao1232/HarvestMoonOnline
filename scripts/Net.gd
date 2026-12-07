@@ -41,6 +41,10 @@ var _connecting := false
 var _connection_attempt := 0
 
 
+var animal_world
+var _roster_elapsed := 0.0
+var _roster_signature := ""
+
 func _ready():
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected)
@@ -50,6 +54,9 @@ func _ready():
 	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	if "--server" in args:
 		start_server()
+	animal_world = preload("res://scripts/Animals/animal_world.gd").new()
+	add_child(animal_world)
+	room_view_cleared.connect(animal_world.clear_visuals)
 
 
 # ===============================
@@ -150,8 +157,9 @@ func send_state(pos: Vector2, anim: String, item: String = "", pet := Vector3.IN
 		srv_state.rpc_id(1, _map_revision, pos, anim, ts, item, pet, pet_name)
 
 
-func send_map(map: String):
-	if map == my_map:
+func send_map(map: String, force: bool = false):
+	map = canonical_map(map)
+	if map.is_empty() or (not force and same_map(map, my_map)):
 		return
 	my_map = map
 	_map_revision += 1
@@ -161,21 +169,43 @@ func send_map(map: String):
 
 
 func _clear_room_view():
+	_roster_signature = ""
 	_visible_peers.clear()
 	_door_cache.clear()
 	room_view_cleared.emit()
 
 
+# Resolve real on-disk spelling, never use a case-folded path to load a scene.
+func canonical_map(path: String) -> String:
+	var key := path.strip_edges().to_lower()
+	if not key.ends_with(".tscn") or ".." in key:
+		return ""
+	for folder: String in ["res://scn/Maps/", "res://scn/House/Interior/"]:
+		if not key.begins_with(folder.to_lower()):
+			continue
+		var dir := DirAccess.open(folder)
+		if dir == null:
+			continue
+		for file: String in dir.get_files():
+			var candidate := folder + file
+			if candidate.to_lower() == key and ResourceLoader.exists(candidate, "PackedScene"):
+				return candidate
+	return ""
+
+
+func same_map(a: String, b: String) -> bool:
+	return not a.is_empty() and a.to_lower() == b.to_lower()
+
+
 func _room_key(map: String, character_id: String) -> String:
-	if map == PRIVATE_FARM:
-		return "%s:%s" % [map, character_id]
-	return map
+	var key := map.to_lower()
+	if same_map(map, PRIVATE_FARM):
+		return "%s:%s" % [key, character_id]
+	return key
 
 
 func _valid_map(map: String) -> bool:
-	return map.ends_with(".tscn") and not ".." in map and (
-		map.begins_with("res://scn/Maps/") or map.begins_with("res://scn/House/Interior/")
-	) and ResourceLoader.exists(map, "PackedScene")
+	return not canonical_map(map).is_empty()
 
 
 func _leave_room(id: int):
@@ -191,7 +221,7 @@ func _leave_room(id: int):
 		cl_left.rpc_id(pid, id, players[pid].revision)
 	if members.is_empty():
 		_rooms.erase(room)
-		if room.begins_with(PRIVATE_FARM + ":") and door_states.has(room):
+		if room.begins_with(PRIVATE_FARM.to_lower() + ":") and door_states.has(room):
 			_idle_farm_doors[room] = true
 			if _idle_farm_doors.size() > 128:
 				var oldest: String = _idle_farm_doors.keys()[0]
@@ -200,6 +230,7 @@ func _leave_room(id: int):
 
 
 func _enter_room(id: int, map: String, revision: int):
+	map = canonical_map(map)
 	var player: Dictionary = players[id]
 	var room := _room_key(map, player.character_id)
 	_idle_farm_doors.erase(room)
@@ -217,6 +248,7 @@ func _enter_room(id: int, map: String, revision: int):
 		cl_joined.rpc_id(id, pid, _public_state(players[pid]), revision)
 		cl_joined.rpc_id(pid, id, _public_state(player), players[pid].revision)
 	members[id] = true
+	print("[HVM NET] room join peer=", id, " map=", map, " members=", members.size())
 	cl_room_doors.rpc_id(id, revision, door_states.get(room, {}))
 
 
@@ -279,7 +311,7 @@ func srv_register(ticket: String, map: String, revision: int):
 		if players[pid].character_id == identity.sub:
 			_reject_replaced_peer(transport, pid)
 			_on_peer_disconnected(pid)
-	players[id] = {"name": identity.name, "character_id": identity.sub, "room": "", "revision": -1}
+	players[id] = {"name": identity.name, "character_id": identity.sub, "generation": generation, "room": "", "revision": -1}
 	cl_registered.rpc_id(id, revision)
 	_enter_room(id, map, revision)
 
@@ -331,6 +363,7 @@ func srv_state(revision: int, pos: Vector2, anim: String, ts: float, item: Strin
 	player.pet = pet if pet.is_finite() and pet.z >= 0 and pet.z <= 15 and pos.distance_to(Vector2(pet.x, pet.y)) <= 145.0 else Vector3.INF
 	player.ts = ts
 	player.has_pos = true
+	player["farm_state_at"] = Time.get_ticks_msec()
 
 	for pid in _rooms[player.room]:
 		if pid != id:
@@ -416,12 +449,12 @@ var door_states := {} # room -> door_id -> open
 
 
 func send_door(map: String, door_id: String, open: bool):
-	if online and map == my_map:
+	if online and same_map(map, my_map):
 		srv_door.rpc_id(1, _map_revision, door_id, open)
 
 
 func query_door(map: String, door_id: String):
-	if map == my_map and _door_cache.has(door_id):
+	if same_map(map, my_map) and _door_cache.has(door_id):
 		door_changed.emit(map, door_id, _door_cache[door_id])
 
 
@@ -471,7 +504,7 @@ func publish_npcs(snapshots: Dictionary):
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
 func cl_npcs(revision: int, path: String, states: Dictionary):
-	if online and revision == _map_revision and path == my_map:
+	if online and revision == _map_revision and same_map(path, my_map):
 		npc_snapshot_received.emit(path, states)
 
 signal npc_talk_result(nonce, result)
@@ -728,3 +761,108 @@ func srv_jeff_shop(request_id: int):
 @rpc("authority", "call_remote", "reliable")
 func cl_jeff_shop(request_id: int, permit: Dictionary):
 	jeff_shop_permit.emit(request_id, permit)
+
+# Farm action authorization: bind a short-lived signature to an authenticated peer and request.
+signal farm_permit_received(request_id, permit)
+var _farm_permit_serial := 0
+
+func request_farm_permit(request: Dictionary) -> Dictionary:
+	if not online:
+		return {}
+	_farm_permit_serial += 1
+	var request_id := _farm_permit_serial
+	var result := {"done": false, "permit": {}}
+	var receive := func(id, permit):
+		if id == request_id:
+			result.done = true
+			result.permit = permit
+	farm_permit_received.connect(receive)
+	srv_farm_permit.rpc_id(1, request_id, request)
+	var deadline := Time.get_ticks_msec() + 1800
+	while not result.done and online and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	farm_permit_received.disconnect(receive)
+	return result.permit
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_farm_permit(request_id: int, request: Dictionary):
+	if not is_server:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var player: Dictionary = players.get(peer, {})
+	var permit := {}
+	if not player.is_empty() and player.get("has_pos", false) and same_map(str(request.get("map", "")), player.map):
+		var action: String = str(request.get("action", ""))
+		var raw_x = request.get("px")
+		var raw_y = request.get("py")
+		var pos := Vector2.INF
+		if (raw_x is float or raw_x is int) and (raw_y is float or raw_y is int):
+			pos = Vector2(float(raw_x), float(raw_y))
+		var recent := Time.get_ticks_msec() - int(player.get("farm_state_at", -10000)) <= 1500
+		if recent and pos.is_finite() and pos.distance_to(player.pos) <= 24.0 and action in ["till", "plant", "harvest", "water", "refill_water", "drop", "pickup"]:
+			var encoded := JSON.stringify(request)
+			if encoded.length() <= 4096:
+				var body := JSON.stringify({"cid": player.character_id, "generation": player.generation, "at": int(Time.get_unix_time_from_system()), "nonce": Crypto.new().generate_random_bytes(16).hex_encode(), "request": request})
+				var signature := Crypto.new().hmac_digest(HashingContext.HASH_SHA256, _auth_secret, ("hvm-farm:" + body).to_utf8_buffer()).hex_encode()
+				permit = {"farm_permit_body": body, "farm_permit_signature": signature}
+	cl_farm_permit.rpc_id(peer, request_id, permit)
+
+@rpc("authority", "call_remote", "reliable")
+func cl_farm_permit(request_id: int, permit: Dictionary):
+	farm_permit_received.emit(request_id, permit)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 2)
+func cl_animals(revision: int, path: String, states: Dictionary) -> void:
+	if online and revision == _map_revision and same_map(path, my_map) and is_instance_valid(animal_world):
+		animal_world.receive(path, states)
+
+
+# Reliable room roster repairs missing join/state after map changes.
+# The high-frequency player interpolation stream is unchanged.
+func _process(delta: float) -> void:
+	if not is_server:
+		return
+	_roster_elapsed += delta
+	if _roster_elapsed < 2.0:
+		return
+	_roster_elapsed = 0.0
+	for room in _rooms:
+		var members: Dictionary = _rooms[room]
+		for receiver in members:
+			if not players.has(receiver):
+				continue
+			var roster: Dictionary = {}
+			for sender in members:
+				if sender != receiver and players.has(sender):
+					roster[sender] = _public_state(players[sender])
+			var local: Dictionary = players[receiver]
+			cl_player_roster.rpc_id(receiver, local.revision, local.map, roster)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_player_roster(revision: int, path: String, roster: Dictionary) -> void:
+	if not online or revision != _map_revision or not same_map(path, my_map):
+		return
+	for id in _visible_peers.keys():
+		if not roster.has(id):
+			_visible_peers.erase(id)
+			remote_left.emit(id)
+	for id in roster:
+		var data: Dictionary = roster[id]
+		var previous: int = int(_visible_peers.get(id, -1))
+		var sender_revision: int = int(data.revision)
+		if previous != sender_revision:
+			if previous != -1:
+				remote_left.emit(id)
+			_visible_peers[id] = sender_revision
+			remote_joined.emit(id, data)
+	Client.reconcile_player_roster(roster)
+	var ready_count := 0
+	for id in roster:
+		if roster[id].get("has_pos", false):
+			ready_count += 1
+	var signature := "%s|%s|%s" % [path, str(roster.keys()), ready_count]
+	if signature != _roster_signature:
+		_roster_signature = signature
+		print("[HVM NET] roster map=", path, " peers=", roster.size(), " with_pos=", ready_count)
