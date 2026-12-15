@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://n8qtnvyenajr"]
 
 [ext_resource type="Script" uid="uid://bf0dvd60fjbxj" path="res://scripts/UI/chat_bubble.gd" id="1_bubble"]
-[ext_resource type="Texture2D" uid="uid://cihat18o0m8c5" path="res://scn/UI/chatbox.png" id="2_2h5r3"]
+[ext_resource type="Texture2D" uid="uid://cihat18o0m8c5" path="res://Assest/UI/chatbox.png" id="2_2h5r3"]
 
 [node name="ChatBubble" type="Node2D" unique_id=1151269455]
 texture_filter = 1
@@ -10,13 +10,14 @@ bubble_texture = ExtResource("2_2h5r3")
 
 [node name="Panel" type="Control" parent="." unique_id=978898277]
 unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 0
 mouse_filter = 2
 
 [node name="Label" type="Label" parent="Panel" unique_id=1446826394]
 unique_name_in_owner = true
 layout_mode = 0
 scale = Vector2(0.14, 0.14)
-mouse_filter = 2
 theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 32
 horizontal_alignment = 1

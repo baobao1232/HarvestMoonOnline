@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cihat18o0m8c5"
-path="res://.godot/imported/chatbox.png-9c78e36dabcec1cf040031b5252445a0.ctex"
+path="res://.godot/imported/chatbox.png-817efadd67bfb9c830d1395cf9937f0e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://scn/UI/chatbox.png"
-dest_files=["res://.godot/imported/chatbox.png-9c78e36dabcec1cf040031b5252445a0.ctex"]
+source_file="res://Assest/UI/chatbox.png"
+dest_files=["res://.godot/imported/chatbox.png-817efadd67bfb9c830d1395cf9937f0e.ctex"]
 
 [params]
 
