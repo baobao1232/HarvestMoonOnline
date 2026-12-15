@@ -197,7 +197,7 @@ func _pet_icon(parent: Control, texture: Texture2D, dimensions: Vector2) -> Text
 
 func _pet_texture() -> Texture2D:
 	var frame := AtlasTexture.new()
-	frame.atlas = CHIHUAHUA.SHEET
+	frame.atlas = CHIHUAHUA.SHEETS[3]
 	frame.region = Rect2(0, 0, 32, 32)
 	return _crop(frame)
 

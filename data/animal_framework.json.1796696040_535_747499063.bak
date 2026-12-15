@@ -1,0 +1,30 @@
+{
+	"animals": [
+		{
+			"detect": 48,
+			"enabled": true,
+			"map": "res://scn/Maps/forest.tscn",
+			"radius": 48,
+			"run": 90,
+			"scene": "res://scn/Animals/wild/snake.tscn",
+			"spawn_id": "spawn_cfa655bf417491f40a8a1f03",
+			"temperament": "shy",
+			"walk": 20,
+			"x": 818.0,
+			"y": 424.0
+		},
+		{
+			"detect": 48,
+			"enabled": true,
+			"map": "res://scn/Maps/forest.tscn",
+			"radius": 48,
+			"run": 90,
+			"scene": "res://scn/Animals/wild/snake.tscn",
+			"spawn_id": "spawn_b891739d9e5e725e50ea1839",
+			"temperament": "shy",
+			"walk": 20,
+			"x": 550.0,
+			"y": 458.0
+		}
+	]
+}

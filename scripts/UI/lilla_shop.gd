@@ -1,11 +1,5 @@
 extends "res://scripts/UI/jeff_shop.gd"
 
-const POULTRY := [
-	{"name": "Gà mái", "price": 1200, "description": "Gà trưởng thành. Sản phẩm: trứng gà.\nChuồng: Chuồng gà.",
-		"sheet": preload("res://Assest/Character/Animals/farm/ga.png"), "region": Rect2i(0, 16, 32, 32)},
-	{"name": "Gà con", "price": 600, "description": "Cần nuôi lớn trước khi cho trứng.\nChuồng: Chuồng gà.",
-		"sheet": preload("res://Assest/Character/Animals/farm/gacon/down.png"), "region": Rect2i(0, 0, 32, 32)},
-]
 
 const COLUMNS := 4
 const SECTIONS := ["Mua vật nuôi", "Thức ăn", "Chuồng trại", "Vật phẩm khác"]
@@ -23,13 +17,19 @@ var _animal_title: Label
 var _quantity_label: Label
 var _amount_buttons: Array[Button] = []
 
-var _preview_balance := {"gold": 0, "crystal": 0}
+var _animal_name_input: LineEdit
+var _buy_key: String = ""
+var _buy_waiting: bool = false
 var _description_scroll: ScrollContainer
 
 
 func _ready():
-	_preview_balance["gold"] = maxi(0, _wallet())
 	_build()
+	Net.livestock_buy_result.connect(_livestock_result)
+	Net.room_view_cleared.connect(_close)
+	Net.connection_lost.connect(_close)
+	if not Net.livestock_order.is_empty():
+		_set_status("Có giao dịch chưa rõ kết quả. Chọn lại cùng mặt hàng và tên để thử lại.",true)
 	get_viewport().size_changed.connect(_queue_layout)
 	_queue_layout()
 
@@ -46,7 +46,8 @@ func _sprite_cutout(sheet: Texture2D, region: Rect2i) -> Texture2D:
 		for x in sprite.get_width():
 			if sprite.get_pixel(x, y).is_equal_approx(background):
 				sprite.set_pixel(x, y, Color.TRANSPARENT)
-	return ImageTexture.create_from_image(sprite.get_region(sprite.get_used_rect()))
+	var used := sprite.get_used_rect()
+	return ImageTexture.create_from_image(sprite.get_region(used) if used.has_area() else sprite)
 
 
 func _shopkeeper() -> String:
@@ -58,7 +59,17 @@ func _shop_title() -> String:
 
 
 func _catalog_entries() -> Array:
-	return POULTRY
+	var result: Array = []
+	var catalog: Dictionary = Net.livestock_catalog()
+	var group: Variant = catalog.get(_shopkeeper(),{})
+	if not group is Dictionary: return result
+	for id in group:
+		var raw: Variant = group[id]
+		if not raw is Dictionary: continue
+		var row: Dictionary = raw.duplicate(true)
+		row["id"] = str(id)
+		if bool(row.get("enabled", true)) and int(row.get("price",0)) > 0: result.append(row)
+	return result
 
 
 func _build():
@@ -160,6 +171,11 @@ func _build():
 	_details = _label(_description_scroll, "", 17)
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_animal_name_input = LineEdit.new()
+	_animal_name_input.placeholder_text = "Tên vật nuôi (bắt buộc)"
+	_animal_name_input.max_length = 30
+	details.add_child(_animal_name_input)
+	_controls.append(_animal_name_input)
 	var amounts := HBoxContainer.new()
 	details.add_child(amounts)
 	_label(amounts, "Số lượng", 17).size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -168,6 +184,7 @@ func _build():
 	_quantity_label.custom_minimum_size.x = 30
 	_quantity_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_amount_buttons.append(_button(amounts, "+", _change_amount.bind(1)))
+	amounts.hide() # Each animal has its own name and purchase key.
 	_action = _button(details, "Mua", _submit)
 	_action.add_theme_stylebox_override("normal", _panel_style("#587e2b", "#354d1a"))
 	_action.add_theme_stylebox_override("hover", _panel_style("#6e9637", "#354d1a"))
@@ -243,7 +260,7 @@ func _refresh_catalog():
 				continue
 			var icon := _catalog_icon(animal)
 			_entries.append({"name": animal.name, "price": animal.price, "description": animal.description,
-				"currency": currency, "icon": icon, "max": 99})
+				"currency": currency, "icon": icon, "max": 1, "id": animal.id})
 			_list.add_item("%s\n%d %s" % [animal.name, animal.price, CURRENCY_NAMES[currency]], _card_icon(icon))
 	_empty.visible = _entries.is_empty()
 	_empty.text = "Chưa có mặt hàng bán bằng pha lê." if _section == 0 and _currency_filter == 2 else "Chưa có mặt hàng trong mục này."
@@ -251,12 +268,24 @@ func _refresh_catalog():
 		_list.select(0)
 	if get_viewport().gui_get_focus_owner() == null:
 		_list.grab_focus()
-	_set_status("Chế độ mua thử")
+	_set_status("Đặt tên rồi mua vật nuôi.")
 	_show_details()
 
 
 func _catalog_icon(animal: Dictionary) -> Texture2D:
-	return _sprite_cutout(animal.sheet, animal.region)
+	var scene_icon: Texture2D = preload("res://scripts/Animals/livestock_shop_catalog.gd").scene_icon(str(animal.get("scene", "")))
+	if scene_icon != null: return scene_icon
+	var path: String = str(animal.get("icon", ""))
+	if ResourceLoader.exists(path, "Texture2D"):
+		var texture := load(path) as Texture2D
+		var region: Variant = animal.get("region", [])
+		if texture != null and region is Array and region.size() == 4:
+			var r := Rect2i(int(region[0]),int(region[1]),int(region[2]),int(region[3]))
+			if r.size.x > 0 and r.size.y > 0 and Rect2i(Vector2i.ZERO,Vector2i(texture.get_size())).encloses(r): return _sprite_cutout(texture,r)
+		if texture != null: return texture
+	var image := Image.create_empty(32,32,false,Image.FORMAT_RGBA8)
+	image.fill(Color("#c9ad77"))
+	return ImageTexture.create_from_image(image)
 
 
 func _card_icon(texture: Texture2D) -> Texture2D:
@@ -271,11 +300,11 @@ func _card_icon(texture: Texture2D) -> Texture2D:
 
 
 func _show_details():
-	_money.text = "%d G  ·  %d pha lê" % [_preview_balance.gold, _preview_balance.crystal]
+	_money.text = "%d G" % maxi(0,_wallet())
 	_quantity_label.text = str(_amount)
-	_action.disabled = _entries.is_empty()
+	_action.disabled = _entries.is_empty() or _buy_waiting
 	for button in _amount_buttons:
-		button.disabled = _entries.is_empty()
+		button.disabled = true
 	if _entries.is_empty():
 		_animal_title.text = "Chi tiết vật nuôi"
 		_icon.texture = null
@@ -291,17 +320,57 @@ func _show_details():
 
 
 func _submit():
-	if _entries.is_empty():
+	if _entries.is_empty() or _buy_waiting: return
+	var animal: Dictionary = _entries[_index]
+	var chosen: String = _animal_name_input.text.strip_edges()
+	if chosen.is_empty() or chosen.to_utf8_buffer().size() > 100:
+		_set_status("Nhập tên vật nuôi hợp lệ.",true)
 		return
-	var animal := _entries[_index]
-	var cost: int = animal.price * _amount
-	var balance: int = _preview_balance[animal.currency]
-	if cost > balance:
-		_set_status("Thiếu %d %s." % [cost - balance, CURRENCY_NAMES[animal.currency]], true)
+	if not Net.online:
+		_set_status("Chưa kết nối server.",true)
 		return
-	_preview_balance[animal.currency] = balance - cost
-	_set_status("Đã mua thử %s ×%d." % [animal.name, _amount])
+	var order: Dictionary = {"shop":_shopkeeper(),"item":animal.id,"name":chosen,"price":int(animal.price)}
+	if not Net.livestock_order.is_empty():
+		for field in order:
+			if Net.livestock_order.get(field) != order[field]:
+				_set_status("Hãy thử lại giao dịch cũ với đúng vật nuôi và tên trước.",true)
+				return
+		order["key"] = Net.livestock_order.key
+	else:
+		order["key"] = Crypto.new().generate_random_bytes(16).hex_encode()
+		Net.livestock_order = order.duplicate(true)
+	_buy_key = str(order.key)
+	_buy_waiting = true
+	_set_status("Đang mua...")
 	_show_details()
+	Net.request_livestock_buy(order)
+	get_tree().create_timer(15.0).timeout.connect(_livestock_timeout.bind(_buy_key))
+
+func _livestock_timeout(key: String) -> void:
+	if _buy_waiting and _buy_key == key:
+		_buy_waiting = false
+		_set_status("Chưa rõ kết quả. Bấm mua lại cùng tên để kiểm tra.",true)
+		_show_details()
+
+func _livestock_result(key: String, result: Dictionary) -> void:
+	if key != _buy_key: return
+	_buy_waiting = false
+	_set_status("Đã mua vật nuôi. Hãy về trang trại." if result.get("ok",false) else str(result.get("msg","Chưa rõ kết quả.")),not bool(result.get("ok",false)))
+	_show_details()
+
+func _process(_delta):
+	if UIManager.current_ui != self: return
+	if not Input.is_action_pressed("interact"): _armed = true
+	var selected := get_viewport().gui_get_focus_owner()
+	if selected == _animal_name_input: return
+	var pad = get_tree().get_first_node_in_group("dpad")
+	var direction: Vector2 = pad.direction if is_instance_valid(pad) else Vector2.ZERO
+	if direction != Vector2.ZERO and direction != _direction: _move_focus(selected,direction)
+	_direction = direction
+	if Input.is_action_just_pressed("interactx"): _close()
+	elif _armed and Input.is_action_just_pressed("interact"):
+		if selected == _list and not _action.disabled: _animal_name_input.grab_focus()
+		elif selected is Button and not selected.disabled: selected.pressed.emit()
 
 
 func _select(index: int):

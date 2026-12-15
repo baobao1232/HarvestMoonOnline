@@ -32,6 +32,12 @@ var limits: Dictionary = {}
 var original_limits: Dictionary = {}
 var limit_box: SpinBox
 var event_file: LineEdit
+const LivestockCatalog = preload("res://scripts/Animals/livestock_shop_catalog.gd")
+var animal_rows: Dictionary = {}
+var animal_enabled: CheckButton
+var animal_title: LineEdit
+var animal_description: LineEdit
+var original_animal_rows: Dictionary = {}
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -39,7 +45,7 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	add_child(header)
 	var heading := Label.new()
-	heading.text = "HVM SHOP MANAGER 02 + EVENT"
+	heading.text = "HVM SHOP MANAGER + LIVESTOCK"
 	heading.add_theme_font_size_override("font_size", 20)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
@@ -53,8 +59,8 @@ func _ready() -> void:
 	shop.add_item("Jeff - Tạp hóa (G)")
 	shop.add_item("Premium - Pha lê")
 	shop.add_item("Saibara - chưa hỗ trợ")
-	shop.add_item("Lilla - chưa hỗ trợ")
-	shop.add_item("Barley - chưa hỗ trợ")
+	shop.add_item("Lilla - Gia cầm (G)")
+	shop.add_item("Barley - Gia súc (G)")
 	shop.add_item("Event - Pha lê")
 	config.add_child(shop)
 	shop.item_selected.connect(_switch_shop)
@@ -151,6 +157,21 @@ func _ready() -> void:
 	detail_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	info.add_child(detail_icon)
 	info.add_child(details)
+	animal_title = LineEdit.new()
+	animal_title.placeholder_text = "Tên bán trong shop"
+	animal_title.visible = false
+	info.add_child(animal_title)
+	animal_title.text_changed.connect(_animal_name_changed)
+	animal_description = LineEdit.new()
+	animal_description.placeholder_text = "Mô tả"
+	animal_description.visible = false
+	info.add_child(animal_description)
+	animal_description.text_changed.connect(_animal_description_changed)
+	animal_enabled = CheckButton.new()
+	animal_enabled.text = "Đang bán"
+	animal_enabled.visible = false
+	info.add_child(animal_enabled)
+	animal_enabled.toggled.connect(_animal_enabled_changed)
 	limit_box = SpinBox.new()
 	limit_box.min_value = 0
 	limit_box.max_value = 1000000
@@ -204,16 +225,18 @@ func _key() -> String:
 		return "jeff"
 	if shop.selected == 1:
 		return "premium"
+	if shop.selected == 3: return "Lilla"
+	if shop.selected == 4: return "Barley"
 	if shop.selected == 5:
 		return "event:" + event_file.text.strip_edges()
 	return ""
 
 func _dirty() -> bool:
-	return loaded and (offers != original or offers.keys() != original.keys() or limits != original_limits)
+	return loaded and (offers != original or offers.keys() != original.keys() or limits != original_limits or (_animal_shop(loaded_shop) and animal_rows != original_animal_rows))
 
 func _switch_shop(_index: int) -> void:
 	if _dirty():
-		shop.select(0 if loaded_shop == "jeff" else (1 if loaded_shop == "premium" else 5))
+		shop.select(0 if loaded_shop == "jeff" else (1 if loaded_shop == "premium" else (3 if loaded_shop == "Lilla" else (4 if loaded_shop == "Barley" else 5))))
 		status.text = "Còn thay đổi chưa lưu. Export trước khi đổi shop."
 		return
 	_clear()
@@ -224,6 +247,11 @@ func _switch_shop(_index: int) -> void:
 		status.text = "Bấm Tải catalog để đọc danh sách thật."
 
 func _clear() -> void:
+	animal_rows.clear()
+	original_animal_rows.clear()
+	animal_enabled.hide()
+	animal_title.hide()
+	animal_description.hide()
 	loaded = false
 	active_id = ""
 	offers.clear()
@@ -277,6 +305,9 @@ func _load_catalog() -> void:
 		return
 	if _key().is_empty():
 		return
+	if _animal_shop(_key()):
+		_load_animals()
+		return
 	var result := _call_cli("read", api.text.strip_edges(), _key(), php.text.strip_edges())
 	if not result.get("ok", false):
 		status.text = str(result.get("error", "Lỗi đọc catalog"))
@@ -304,11 +335,13 @@ func _load_catalog() -> void:
 	status.text = "Đã tải %d mặt hàng | Kho: %d | Hiển thị: %d / %d." % [offers.size(), items.size(), available.item_count, stocked.item_count]
 
 func _name_for(id: String) -> String:
+	if _animal_shop(loaded_shop): return str(animal_rows.get(id, items.get(id, {})).get("name", id))
 	if resources.has(id):
 		return str(resources[id].name)
 	return id
 
 func _icon_for(id: String) -> Texture2D:
+	if _animal_shop(loaded_shop): return LivestockCatalog.scene_icon(str(animal_rows.get(id, items.get(id, {})).get("scene", "")))
 	if resources.has(id):
 		return resources[id].icon
 	return null
@@ -339,7 +372,7 @@ func _refresh() -> void:
 	for value in offers:
 		var id := str(value)
 		if _matches(id, stock_search.text):
-			var unit := " G" if loaded_shop == "jeff" else " pha lê"
+			var unit := " G" if loaded_shop == "jeff" or _animal_shop(loaded_shop) else " pha lê"
 			var index := stocked.add_item(_name_for(id) + "  |  " + str(int(offers[id])) + unit, _icon_for(id))
 			stocked.set_item_metadata(index, id)
 			if id == active_id:
@@ -361,6 +394,7 @@ func _add_selected(index: int) -> void:
 		return
 	var default_price := maxi(1, int(items[id].get("price", 0)))
 	offers[id] = default_price
+	if _animal_shop(loaded_shop): animal_rows[id] = items[id].duplicate(true)
 	if loaded_shop.begins_with("event:"):
 		limits[id] = 0
 	active_id = id
@@ -377,6 +411,17 @@ func _show_details() -> void:
 		return
 	price.editable = true
 	price.set_value_no_signal(float(offers[active_id]))
+	if _animal_shop(loaded_shop):
+		var row: Dictionary = animal_rows.get(active_id, {})
+		animal_title.show()
+		animal_title.text = str(row.get("name", active_id))
+		animal_description.show()
+		animal_description.text = str(row.get("description", ""))
+		animal_enabled.show()
+		animal_enabled.set_pressed_no_signal(bool(row.get("enabled", true)))
+		details.text = str(row.get("scene", ""))
+		detail_icon.texture = _icon_for(active_id)
+		return
 	var note := ""
 	if loaded_shop == "jeff" and crops.has(active_id):
 		var seasons := ["Xuân", "Hạ", "Thu", "Đông"]
@@ -403,6 +448,10 @@ func _change_price(value: float) -> void:
 func _remove_current() -> void:
 	if loaded and offers.has(active_id):
 		offers.erase(active_id)
+		animal_rows.erase(active_id)
+		animal_enabled.hide()
+		animal_title.hide()
+		animal_description.hide()
 		limits.erase(active_id)
 		detail_icon.texture = null
 		limit_box.visible = false
@@ -413,10 +462,14 @@ func _remove_current() -> void:
 
 func _ask_save() -> void:
 	if _dirty():
+		confirm_save.dialog_text = "Đã tắt client và game server? Lưu catalog vật nuôi vào project." if _animal_shop(loaded_shop) else "Đã tắt Apache, client và game server? Lưu danh sách hàng hóa vào PHP và sao lưu catalog cũ."
 		confirm_save.popup_centered()
 
 func _save_catalog() -> void:
 	if not _dirty():
+		return
+	if _animal_shop(loaded_shop):
+		_save_animals()
 		return
 	var request_path := ProjectSettings.globalize_path("user://hvm_shop_request.json")
 	var file := FileAccess.open(request_path, FileAccess.WRITE)
@@ -439,6 +492,10 @@ func _save_catalog() -> void:
 func _discard() -> void:
 	if loaded:
 		offers = original.duplicate(true)
+		animal_rows = original_animal_rows.duplicate(true)
+		animal_enabled.hide()
+		animal_title.hide()
+		animal_description.hide()
 		limits = original_limits.duplicate(true)
 		detail_icon.texture = null
 		limit_box.visible = false
@@ -456,13 +513,14 @@ func _update_preview() -> void:
 		return
 	for value in offers:
 		var id := str(value)
+		if _animal_shop(loaded_shop) and not bool(animal_rows.get(id, {}).get("enabled", true)): continue
 		if loaded_shop == "jeff" and (crops.has(id) or items.get(id, {}).get("type", "") == "seed"):
 			if not crops.has(id):
 				continue
 			var seasons: Array = crops[id].get("seasons", [0, 1, 2, 3])
 			if not seasons.has(preview_season.selected) and not seasons.has(float(preview_season.selected)):
 				continue
-		var unit := " G" if loaded_shop == "jeff" else " pha lê"
+		var unit := " G" if loaded_shop == "jeff" or _animal_shop(loaded_shop) else " pha lê"
 		preview.add_item(_name_for(id) + " | " + str(offers[id]) + unit, _icon_for(id))
 	preview_summary.text = "%d / %d mặt hàng (bản nháp)" % [preview.item_count, offers.size()]
 
@@ -487,3 +545,84 @@ func _move_offer(direction: int) -> void:
 		ordered[id] = offers[id]
 	offers = ordered
 	_refresh()
+
+func _animal_shop(key: String) -> bool:
+	return key in ["Lilla", "Barley"]
+
+func _load_animals() -> void:
+	var key := _key()
+	var catalog := LivestockCatalog.read()
+	var group: Variant = catalog.get(key, {})
+	if not group is Dictionary:
+		status.text = "Catalog vật nuôi không hợp lệ."
+		return
+	_clear()
+	loaded_shop = key
+	animal_rows = group.duplicate(true)
+	for id in animal_rows:
+		if not animal_rows[id] is Dictionary: continue
+		offers[id] = int(animal_rows[id].get("price", 1))
+	for path in LivestockCatalog.roots():
+		var id: String = path.trim_prefix("res://scn/Animals/").get_basename()
+		for existing in animal_rows:
+			if animal_rows[existing] is Dictionary and str(animal_rows[existing].get("scene", "")) == path:
+				id = str(existing)
+				break
+		items[id] = {"scene":path,"name":path.get_file().get_basename(),"description":"", "price":600,"enabled":true}
+	original = offers.duplicate(true)
+	original_animal_rows = animal_rows.duplicate(true)
+	revision = FileAccess.get_sha256(LivestockCatalog.PATH)
+	loaded = true
+	_refresh()
+	status.text = "Chọn vật nuôi gốc bên trái. Thêm, chỉnh giá, tên và bật bán bên phải."
+
+func _animal_name_changed(value: String) -> void:
+	if _animal_shop(loaded_shop) and animal_rows.has(active_id):
+		animal_rows[active_id]["name"] = value
+		_refresh()
+
+func _animal_description_changed(value: String) -> void:
+	if _animal_shop(loaded_shop) and animal_rows.has(active_id):
+		animal_rows[active_id]["description"] = value
+		save_button.disabled = not _dirty()
+
+func _animal_enabled_changed(value: bool) -> void:
+	if _animal_shop(loaded_shop) and animal_rows.has(active_id):
+		animal_rows[active_id]["enabled"] = value
+		_refresh()
+
+func _save_animals() -> void:
+	var path: String = LivestockCatalog.PATH
+	if FileAccess.get_sha256(path) != revision:
+		status.text = "Catalog đã thay đổi bên ngoài. Bỏ sửa và tải lại."
+		return
+	var roots: Array[String] = LivestockCatalog.roots()
+	var rows: Dictionary = {}
+	for id in offers:
+		var row: Dictionary = animal_rows.get(id, {}).duplicate(true)
+		if not roots.has(str(row.get("scene", ""))) or str(row.get("name", "")).strip_edges().is_empty():
+			status.text = "Vật nuôi gốc hoặc tên không hợp lệ: " + str(id) + ". Hãy sửa hoặc bỏ khỏi shop."
+			return
+		row["price"] = int(offers[id])
+		rows[id] = row
+	var catalog: Dictionary = LivestockCatalog.read()
+	catalog[loaded_shop] = rows
+	var absolute: String = ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(path) and DirAccess.copy_absolute(absolute, absolute + ".bak") != OK:
+		status.text = "Không sao lưu được catalog."
+		return
+	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if f == null:
+		status.text = "Không ghi được catalog."
+		return
+	f.store_string(JSON.stringify(catalog, "\t"))
+	f.close()
+	if DirAccess.rename_absolute(absolute + ".tmp", absolute) != OK:
+		status.text = "Không thay thế được catalog; bản cũ được giữ."
+		return
+	revision = FileAccess.get_sha256(path)
+	animal_rows = rows
+	original_animal_rows = rows.duplicate(true)
+	original = offers.duplicate(true)
+	_refresh()
+	status.text = "Đã lưu catalog vật nuôi. Khởi động lại server và client."

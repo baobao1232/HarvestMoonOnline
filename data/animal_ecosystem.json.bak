@@ -1,0 +1,19 @@
+{
+	"res://scn/animals/ga_con.tscn": {
+		"enabled": false,
+		"feed_anim": "",
+		"feed_minutes": 60,
+		"feed_start": 480,
+		"hit_happiness_loss": 10,
+		"kind": "livestock",
+		"lifespan_max": 250,
+		"lifespan_min": 150,
+		"mature_days": 14,
+		"old_days": 80,
+		"produce_days": 14,
+		"routine": true,
+		"sleep_anim": "",
+		"sleep_end": 360,
+		"sleep_start": 1200
+	}
+}

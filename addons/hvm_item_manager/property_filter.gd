@@ -3,7 +3,7 @@ extends EditorInspectorPlugin
 
 const BASIC := ["id", "name", "icon", "description", "type"]
 const TRADE := ["max_stack", "price", "rarity", "tags"]
-const FOOD := ["energy_restore", "effects"]
+const FOOD := ["energy_restore", "hp_restore", "effects"]
 const TOOL := ["tool_type", "use_anim", "tool_frames", "grip", "icon_angle"]
 const CROP := ["crop_textures"]
 const EQUIP := ["equip_slot", "atk", "def", "max_hp", "max_mp", "effects", "layer_idle", "layer_run", "layer_raihat", "layer_showitem", "layer_use_hoe", "layer_use_sickle", "layer_use_swing", "layer_use_water"]

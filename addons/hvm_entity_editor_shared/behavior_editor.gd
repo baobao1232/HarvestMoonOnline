@@ -77,10 +77,28 @@ func open_for(path: String) -> void:
 		var values := options.duplicate()
 		if not str(d[e[0]]).is_empty() and not catalog.has(d[e[0]]): values.append([str(d[e[0]]),str(d[e[0]])+" (thiếu asset)"])
 		_option(g,str(e[0]),str(e[1]),values,str(d[e[0]]))
+	g = _grid("ANIMATION PHẢN ỨNG")
+	var animations: Array = [["", "Không dùng"]]
+	var frames := Behavior.animation_frames(path)
+	if frames != null:
+		for anim in frames.get_animation_names():
+			if Behavior.animation_duration(frames,str(anim)) > 0.0:
+				animations.append([str(anim),str(anim)])
+	for spec in [["threat_animation","Animation đe dọa (phát 1 lần)"],["bite_animation","Animation cắn (chưa trừ HP)"]]:
+		var choices: Array = animations.duplicate()
+		var selected: String = str(d[spec[0]])
+		if not selected.is_empty() and (frames == null or not frames.has_animation(selected)):
+			choices.append([selected,selected + " (thiếu animation)"])
+		_option(g,str(spec[0]),str(spec[1]),choices,selected)
+	_number(g,"bite_cooldown","Nghỉ giữa hai lần cắn (s)",float(d.bite_cooldown),0.1,10,0.1)
+	_label(body,"Không chọn đe dọa = đuổi ngay. Thời lượng lấy từ SpriteFrames, không lặp.")
 	g = _grid("STRESS & PHẢN ỨNG")
-	for spec in [["stress_gain","Stress tăng/giây",0,100,0.5],["stress_decay","Stress giảm/giây",0,100,0.5],["fear_at","Ngưỡng sợ",0,100,1],["anger_at","Ngưỡng giận",0,100,1],["chase_range","Bán kính truy đuổi",1,512,1],["angry_time","Thời gian biểu cảm giận",0.1,10,0.1],["duration","Thời lượng icon",0.1,30,0.1],["cooldown","Cooldown icon",0,30,0.1]]:
+	for spec in [["stress_gain","Stress tăng/giây",0,100,0.5],["stress_decay","Stress giảm/giây",0,100,0.5],["fear_at","Ngưỡng sợ",0,100,1],["anger_at","Ngưỡng giận",0,100,1],["chase_range","Bán kính truy đuổi",1,512,1],["duration","Thời lượng icon",0.1,30,0.1],["cooldown","Cooldown icon",0,30,0.1]]:
 		_number(g,str(spec[0]),str(spec[1]),float(d[spec[0]]),float(spec[2]),float(spec[3]),float(spec[4]))
+	_number(g,"stress_memory","Giữ stress sau khi mất dấu (s)",float(d.stress_memory),0,30,0.5)
+	_number(g,"pursuit_factor","Hệ số vùng ghi nhớ truy đuổi",float(d.pursuit_factor),1,3,0.1)
 	g = _grid("DI CHUYỂN & QUAY VỀ")
+	_number(g,"attack_distance","Khoảng cách dừng truy đuổi (px)",float(d.attack_distance),8,64,1)
 	_number(g,"chase_timeout","Thời gian đuổi tối đa (s)",float(d.chase_timeout),1,60,0.5)
 	_number(g,"calm_time","Thời gian bình tĩnh (s)",float(d.calm_time),0,60,0.5)
 	for spec in [["avoid_obstacles","Tránh vật cản tĩnh"],["return_home","Quay về điểm spawn sau truy đuổi"]]:

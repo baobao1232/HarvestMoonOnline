@@ -61,11 +61,6 @@ region = Rect2(64, 0, 32, 32)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_3fqf3"]
 animations = [{
-"frames": [],
-"loop": true,
-"name": &"default",
-"speed": 5.0
-}, {
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_7tv0e")
@@ -136,21 +131,23 @@ size = Vector2(5, 10)
 
 [node name="snake" type="CharacterBody2D" unique_id=1989225332]
 texture_filter = 1
+metadata/hvm_dev_mode = false
+metadata/hvm_dev_animation = "down"
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1772740648]
 position = Vector2(0, -16)
 sprite_frames = SubResource("SpriteFrames_3fqf3")
+animation = &"down"
 
 [node name="NameLabel" type="Label" parent="." unique_id=688792218]
-offset_left = -5.12
-offset_top = -31.19
-offset_right = 42.88
-offset_bottom = -8.190001
+offset_left = -5.56
+offset_top = -31.81
+offset_right = 42.44
+offset_bottom = -8.809999
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 2
 theme_override_font_sizes/font_size = 6
 text = "Rắn"
-horizontal_alignment = 1
 metadata/hvm_builder = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1055145401]
@@ -159,7 +156,7 @@ shape = SubResource("RectangleShape2D_3fqf3")
 metadata/hvm_builder = true
 
 [node name="Marker2D" type="Marker2D" parent="." unique_id=677232551]
-position = Vector2(-0.12, -12.69)
+position = Vector2(-0.37, -13.87)
 metadata/hvm_builder = true
 
 [node name="Shadow" type="Sprite2D" parent="." unique_id=1336541172]
@@ -169,4 +166,12 @@ target_path = NodePath("../AnimatedSprite2D")
 foot_path = NodePath("../Marker2D")
 anchor_to_marker_pixels = true
 flatten = 1.0
+metadata/hvm_builder = true
+
+[node name="IconAnchor" type="Marker2D" parent="." unique_id=803796715]
+position = Vector2(-0.62, -26.37)
+metadata/hvm_builder = true
+
+[node name="YSortAnchor" type="Marker2D" parent="." unique_id=1761428517]
+position = Vector2(0.06, -12.94)
 metadata/hvm_builder = true

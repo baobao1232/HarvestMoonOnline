@@ -1,6 +1,8 @@
 @tool
 extends VBoxContainer
 
+const SharedShadowProjection = preload("res://scripts/ShadowProjection.gd")
+
 var npc_mode: bool = false
 var undo_manager: EditorUndoRedoManager
 var entries: Array[Dictionary] = []
@@ -54,14 +56,14 @@ var geometry_page: VBoxContainer
 var geometry_view: Control
 var geometry_fields: Dictionary = {}
 var geometry_values: Dictionary = {}
-var shadow_contact_cache: Dictionary = {}
-var shadow_top_contact_cache: Dictionary = {}
 var geometry_original: Dictionary = {}
 var geometry_loading: bool = false
 var geometry_note: Label
+var dev_anim_button: Button
 var geometry_shape_supported: bool = false
 var geometry_has_shadow: bool = false
 var geometry_has_behavior: bool = false
+var geometry_has_dev: bool = false
 var geometry_hour: float = 10.0
 var geometry_zoom: float = 4.0
 var schedule_weather: OptionButton
@@ -105,6 +107,8 @@ func _expand(c: Control) -> void:
 
 var spawn_editor: Control
 var behavior_editor: Control
+var combat_editor: Control
+var ecosystem_editor: Control
 var entity_tabs: TabContainer
 
 func _open_animal_config() -> void:
@@ -115,6 +119,10 @@ func _open_animal_config() -> void:
 		status.text = "Chọn scene động vật đã lưu trước."
 
 func _entity_tab_changed(index: int) -> void:
+	if is_instance_valid(ecosystem_editor) and entity_tabs.get_tab_control(index) == ecosystem_editor:
+		ecosystem_editor.call("open_for", selected_path)
+	if is_instance_valid(combat_editor) and entity_tabs.get_tab_control(index) == combat_editor:
+		combat_editor.call("open_for", selected_path)
 	if is_instance_valid(behavior_editor) and entity_tabs.get_tab_control(index) == behavior_editor:
 		behavior_editor.call("open_for", selected_path)
 	if is_instance_valid(spawn_editor) and entity_tabs.get_tab_control(index) == spawn_editor:
@@ -208,6 +216,8 @@ func _build() -> void:
 	settings.add_child(loop_box)
 	loop_box.toggled.connect(_loop_changed)
 	edit_buttons.append(_button(settings, "+ Animation", _ask_animation))
+	if not npc_mode:
+		edit_buttons.append(_button(settings, "Xóa Animation", _ask_remove_animation))
 	edit_buttons.append(_button(settings, "+ Frame PNG", _choose_files))
 	edit_buttons.append(_button(settings, "Xóa frame", _remove_frame))
 	edit_buttons.append(_button(settings, "←", func(): _move_frame(-1)))
@@ -242,6 +252,12 @@ func _build() -> void:
 		behavior_editor = preload("res://addons/hvm_entity_editor_shared/behavior_editor.gd").new()
 		behavior_editor.name = "Behavior"
 		tabs.add_child(behavior_editor)
+		combat_editor = preload("res://addons/hvm_entity_editor_shared/combat_editor.gd").new()
+		combat_editor.name = "Combat"
+		tabs.add_child(combat_editor)
+		ecosystem_editor = preload("res://addons/hvm_entity_editor_shared/ecosystem_editor.gd").new()
+		ecosystem_editor.name = "Ecosystem"
+		tabs.add_child(ecosystem_editor)
 		spawn_editor = preload("res://addons/hvm_entity_editor_shared/animal_config.gd").new()
 		spawn_editor.name = "Spawn"
 		tabs.add_child(spawn_editor)
@@ -390,12 +406,14 @@ func _cancel_switch() -> void:
 
 func _load_entry(path: String) -> void:
 	selected_path = path
+	if is_instance_valid(ecosystem_editor):
+		ecosystem_editor.call("open_for", path)
+	if is_instance_valid(combat_editor):
+		combat_editor.call("open_for", path)
 	if is_instance_valid(behavior_editor):
 		behavior_editor.call("open_for", path)
 	if is_instance_valid(spawn_editor):
 		spawn_editor.call("set_species", path)
-	shadow_contact_cache.clear()
-	shadow_top_contact_cache.clear()
 	dirty = false
 	frames = null
 	player.stop()
@@ -619,6 +637,17 @@ func _apply() -> void:
 	undo_manager.create_action("HVM: cập nhật SpriteFrames", UndoRedo.MERGE_DISABLE, root)
 	undo_manager.add_do_property(sprite, "sprite_frames", replacement)
 	undo_manager.add_undo_property(sprite, "sprite_frames", sprite.sprite_frames)
+	if not replacement.has_animation(sprite.animation):
+		var fallback: StringName = StringName(replacement.get_animation_names()[0])
+		for candidate in replacement.get_animation_names():
+			if replacement.get_frame_count(candidate) > 0:
+				fallback = StringName(candidate)
+				break
+		undo_manager.add_do_property(sprite, "animation", fallback)
+		undo_manager.add_undo_property(sprite, "animation", sprite.animation)
+	if not sprite.autoplay.is_empty() and not replacement.has_animation(sprite.autoplay):
+		undo_manager.add_do_property(sprite, "autoplay", "")
+		undo_manager.add_undo_property(sprite, "autoplay", sprite.autoplay)
 	_append_geometry_action(root)
 	_builder_apply(root)
 	undo_manager.commit_action()
@@ -908,6 +937,28 @@ func _add_animation() -> void:
 	_mark_dirty()
 	_refresh_animations(str(key))
 
+func _ask_remove_animation() -> void:
+	if not _editable() or _current_animation() == &"":
+		return
+	if frames.get_animation_names().size() <= 1:
+		status.text = "Tạo animation khác trước khi xóa animation cuối cùng."
+		return
+	var key: StringName = _current_animation()
+	var path: String = selected_path
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Xóa animation"
+	dialog.dialog_text = "Xóa toàn bộ animation '%s' khỏi bản nháp? PNG gốc không bị xóa." % str(key)
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		if selected_path == path and _editable() and frames.has_animation(key) and frames.get_animation_names().size() > 1:
+			player.stop()
+			frames.remove_animation(key)
+			_mark_dirty()
+			_refresh_animations()
+			dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(420, 140))
+
 func _choose_sheet() -> void:
 	if _editable() and _current_animation() != &"":
 		sheet_dialog.popup_centered_ratio(0.7)
@@ -979,6 +1030,7 @@ func _load_geometry() -> void:
 	geometry_shape_supported = false
 	geometry_has_shadow = false
 	geometry_has_behavior = false
+	geometry_has_dev = false
 	var scene: PackedScene = null
 	if not selected_path.begins_with("pet:"):
 		scene = ResourceLoader.load(selected_path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
@@ -1018,10 +1070,15 @@ func _load_geometry() -> void:
 		geometry_has_behavior = script is Script and script.resource_path == "res://scripts/Animals/soc.gd"
 		for key in ["walk_speed", "run_speed", "icon_time", "dev_mode"]:
 			geometry_values[key] = root.get(key, geometry_values[key])
+		geometry_has_dev = not npc_mode and selected_path.begins_with("res://scn/Animals/") and frames != null
+		if geometry_has_dev:
+			geometry_values["dev_mode"] = bool(root.get("metadata/hvm_dev_mode", geometry_values["dev_mode"]))
+			geometry_values["dev_animation"] = str(root.get("metadata/hvm_dev_animation", sprite.get("animation", "")))
 		geometry_values["has_shape"] = shape != null
 	for key in geometry_fields:
 		var field: Control = geometry_fields[key]
 		var enabled: bool = geometry_shape_supported if key in ["cx", "cy", "cw", "ch", "disabled", "create_shape"] else (geometry_has_shadow if key in ["foot_x", "foot_y", "flatten", "alpha_low", "alpha_high"] else geometry_has_behavior)
+		if key == "dev_mode": enabled = geometry_has_dev
 		if key == "create_shape" and bool(geometry_values.get("has_shape", false)):
 			enabled = false
 		if field is SpinBox:
@@ -1031,8 +1088,11 @@ func _load_geometry() -> void:
 			field.set_pressed_no_signal(bool(geometry_values[key]))
 			field.disabled = not enabled
 	geometry_original = geometry_values.duplicate(true)
-	geometry_note.text = "Hành vi / AI: " + ("Sóc" if geometry_has_behavior else "Scene chưa có AI hỗ trợ")
-	geometry_page.visible = geometry_has_behavior
+	geometry_note.text = "Dev Mode: đứng yên tại spawn trong game. Lưu scene rồi restart server/client."
+	if geometry_has_dev:
+		geometry_note.text += "\nAnimation test: " + str(geometry_values.get("dev_animation", ""))
+	geometry_page.visible = geometry_has_behavior or geometry_has_dev
+	dev_anim_button.disabled = not geometry_has_dev
 	geometry_loading = false
 	geometry_view.queue_redraw()
 
@@ -1048,35 +1108,6 @@ func _geometry_changed(key: String, value: Variant) -> void:
 # Editor-only daylight adapter: same sun curve as ShadowManager.gd and
 # same texture silhouette, offset, transform and alpha as ShadowCaster.gd.
 # Do not instantiate gameplay scripts or change the runtime autoload.
-# Bottom edge of the lowest visible pixel nearest the horizontal center.
-func _marker_axis(axis: Vector2, source_flip: bool, manual_flip: bool, factor: float, degrees: float) -> Vector2:
-	return (axis * maxf(0.01, factor) * (-1.0 if source_flip != manual_flip else 1.0)).rotated(deg_to_rad(degrees))
-
-func _shadow_contact(tex: Texture2D, top: bool = false) -> Vector2:
-	var cache: Dictionary = shadow_top_contact_cache if top else shadow_contact_cache
-	if not cache.has(tex):
-		cache[tex] = _compute_shadow_contact(tex, top)
-	return cache[tex]
-
-func _compute_shadow_contact(tex: Texture2D, top: bool = false) -> Vector2:
-	var image: Image = tex.get_image()
-	if image == null or image.is_empty():
-		return Vector2(tex.get_width() * 0.5, 0.0 if top else tex.get_height())
-	if image.is_compressed() and image.decompress() != OK:
-		return Vector2(tex.get_width() * 0.5, 0.0 if top else tex.get_height())
-	var bounds: Rect2i = image.get_used_rect()
-	if not bounds.has_area():
-		return Vector2(tex.get_width() * 0.5, 0.0 if top else tex.get_height())
-	var y: int = bounds.position.y if top else bounds.end.y - 1
-	var mid: float = image.get_width() * 0.5
-	var best: float = mid
-	var distance: float = INF
-	for x in range(bounds.position.x, bounds.end.x):
-		if image.get_pixel(x, y).a > 0.0 and absf(x + 0.5 - mid) < distance:
-			best = x + 0.5
-			distance = absf(best - mid)
-	return Vector2(best, float(y) if top else y + 1.0)
-
 func _draw_daylight_shadow(tex: Texture2D, center: Vector2, z: float, canvas: Control = null, values: Dictionary = {}) -> void:
 	var target_canvas: Control = geometry_view if canvas == null else canvas
 	var data: Dictionary = geometry_values if values.is_empty() else values
@@ -1087,39 +1118,26 @@ func _draw_daylight_shadow(tex: Texture2D, center: Vector2, z: float, canvas: Co
 	if h < 0.15:
 		return # no preview street lamp, same as runtime without a lamp
 	var kind: int = int(data.get("shadow_type", 0))
-	var marker_pixels: bool = bool(data.get("anchor_to_marker_pixels", false))
-	var anchor: bool = bool(data.get("anchor_to_sprite_feet", false)) and not marker_pixels
+	var marker_anchor: bool = bool(data.get("anchor_to_marker_pixels", false)) and kind == 0
+	var anchor: bool = bool(data.get("anchor_to_sprite_feet", false)) or marker_anchor
 	var base := Vector2(float(data["foot_x"]), float(data["foot_y"]))
-	var padding: float = 0.0
-	if anchor:
-		var image: Image = tex.get_image()
-		if image != null and not image.is_empty():
-			var bounds: Rect2i = image.get_used_rect()
-			if bounds.has_area():
-				padding = float(image.get_height() - bounds.end.y)
-		if kind == 0:
-			base = Vector2(data.get("sprite_pos", Vector2.ZERO)) + (Vector2(data.get("sprite_offset", Vector2.ZERO)) + Vector2(0, tex.get_height() * 0.5 - padding)) * Vector2(data.get("sprite_scale", Vector2.ONE))
-	if not anchor and not marker_pixels:
+	var padding: float = SharedShadowProjection.bottom_padding(tex) if anchor else 0.0
+	if anchor and not marker_anchor and kind == 0:
+		base = Vector2(data.get("sprite_pos", Vector2.ZERO)) + (Vector2(data.get("sprite_offset", Vector2.ZERO)) + Vector2(0, tex.get_height() * 0.5 - padding)) * Vector2(data.get("sprite_scale", Vector2.ONE))
+	if not anchor:
 		base += dir * lerpf(float(data.get("length_max", 0.0)), float(data.get("length_min", 0.0)), h)
 		base.y += -1.0 if kind == 0 else float(data.get("foot_offset", 0.0))
 	var w: float = 0.85 if kind == 0 else (1.2 if kind == 2 else 1.0)
-	var sx: float = dir.x * lerpf(float(data.get("skew_max", 1.5)), float(data.get("skew_min", 0.4)), h)
-	var sy: float = lerpf(float(data.get("min_flatten", 0.15)), float(data["flatten"]), absf(dir.y)) * lerpf(1.0, 0.6, h)
-	var x_axis := Vector2(w, 0.0)
-	var y_axis := Vector2(-sx, -sy)
-	var contact := Vector2(tex.get_width() * 0.5, tex.get_height() - padding)
-	if marker_pixels:
-		var sprite_scale: Vector2 = data.get("sprite_scale", Vector2.ONE)
-		var source_flip_x: bool = bool(data.get("sprite_flip_h", false)) != (sprite_scale.x < 0.0)
-		var source_flip_y: bool = bool(data.get("sprite_flip_v", false)) != (sprite_scale.y < 0.0)
-		contact = _shadow_contact(tex, source_flip_y)
-		var degrees: float = float(data.get("marker_rotation_degrees", 0.0))
-		x_axis = _marker_axis(x_axis, source_flip_x, bool(data.get("marker_flip_x", false)), float(data.get("marker_scale_x", 1.0)), degrees)
-		y_axis = _marker_axis(Vector2(-sx, sy), source_flip_y, bool(data.get("marker_flip_y", false)), float(data.get("marker_scale_y", 1.0)), degrees)
-	elif bool(data.get("sprite_flip_h", false)):
-		x_axis.x = -x_axis.x
-	target_canvas.draw_set_transform_matrix(Transform2D(x_axis * z, y_axis * z, center + base * z))
-	var offset := -contact
+	var size_x: float = maxf(0.01, float(data.get("marker_scale_x", 1.0))) if marker_anchor else 1.0
+	var size_y: float = maxf(0.01, float(data.get("marker_scale_y", 1.0))) if marker_anchor else 1.0
+	var axes: Transform2D = SharedShadowProjection.daylight_axes(dir, h, w * size_x, float(data.get("skew_max", 1.5)), float(data.get("skew_min", 0.4)), float(data.get("min_flatten", 0.15)), float(data["flatten"]))
+	var x_axis: Vector2 = axes.x
+	if bool(data.get("sprite_flip_h", false)):
+		x_axis = -x_axis
+	var reverse_down: bool = SharedShadowProjection.animal_down_reversed(_current_animation(), marker_anchor and not npc_mode)
+	var silhouette_sign: float = -1.0 if reverse_down else 1.0
+	target_canvas.draw_set_transform_matrix(Transform2D(x_axis * z, axes.y * size_y * z * silhouette_sign, center + base * z))
+	var offset := Vector2(-tex.get_width() * 0.5, SharedShadowProjection.silhouette_offset_y(tex.get_height(), padding, reverse_down) - tex.get_height() * 0.5)
 	target_canvas.draw_texture(tex, offset, Color(0, 0, 0, lerpf(float(data["alpha_low"]), float(data["alpha_high"]), h)))
 	target_canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
@@ -1137,6 +1155,25 @@ func _append_geometry_action(root: Node) -> void:
 			_geometry_property(root, key, int(geometry_values[key]))
 		_geometry_property(root, "icon_time", float(geometry_values["icon_time"]))
 		_geometry_property(root, "dev_mode", bool(geometry_values["dev_mode"]))
+	if geometry_has_dev:
+		_append_dev_meta(root, "hvm_dev_mode", bool(geometry_values["dev_mode"]))
+		_append_dev_meta(root, "hvm_dev_animation", str(geometry_values.get("dev_animation", "")))
+
+func _append_dev_meta(root: Node, key: String, value: Variant) -> void:
+	if root.has_meta(key) and root.get_meta(key) == value: return
+	undo_manager.add_do_method(root, "set_meta", key, value)
+	if root.has_meta(key):
+		undo_manager.add_undo_method(root, "set_meta", key, root.get_meta(key))
+	else:
+		undo_manager.add_undo_method(root, "remove_meta", key)
+
+func _pick_dev_animation() -> void:
+	if not geometry_has_dev or not _editable(): return
+	var selected := _current_animation()
+	if selected == &"" or frames.get_frame_count(selected) == 0: return
+	geometry_values["dev_animation"] = str(selected)
+	_mark_dirty()
+	geometry_note.text = "Dev Mode: đứng yên tại spawn trong game. Lưu scene rồi restart server/client.\nAnimation test: " + str(selected)
 
 # Schedule editor shares the existing JSON draft, preserving unknown fields and overrides.
 func _build_schedule(tabs: TabContainer) -> void:
@@ -1368,6 +1405,10 @@ var builder_preview: Control
 var builder_zoom: float = 4.0
 var builder_drag_target: OptionButton
 var builder_dragging: bool = false
+const BuilderEmotionLibrary = preload("res://scripts/Emotion/library.gd")
+var builder_emotion_picker: OptionButton
+var builder_emotion_texture: Texture2D
+var builder_emotion_config: Dictionary = {}
 
 func _build_components(tabs: TabContainer) -> void:
 	var page := HSplitContainer.new()
@@ -1389,7 +1430,9 @@ func _build_components(tabs: TabContainer) -> void:
 		builder_preview.queue_redraw())
 	builder_drag_target = OptionButton.new()
 	for key in ["NameLabel", "Shadow", "CollisionShape2D", "Detect", "InteractionArea", "IconAnchor"]:
-		builder_drag_target.add_item(key)
+		builder_drag_target.add_item("Emotion" if key == "IconAnchor" else key)
+	if not npc_mode:
+		builder_drag_target.add_item("YSortAnchor")
 	toolbar.add_child(builder_drag_target)
 	builder_preview = Control.new()
 	builder_preview.custom_minimum_size = Vector2(280, 260)
@@ -1410,7 +1453,10 @@ func _build_components(tabs: TabContainer) -> void:
 	scroll.add_child(builder_box)
 	builder_note = _label(builder_box, "Chọn scene để chỉnh component.")
 	builder_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for spec in [["NameLabel", "Tên hiển thị"], ["Shadow", "Bóng game (ShadowCaster)"], ["CollisionShape2D", "Va chạm"], ["Detect", "Vùng phát hiện"], ["InteractionArea", "Vùng tương tác"], ["IconAnchor", "Điểm neo biểu tượng"], ["Audio", "Âm thanh"]]:
+	var component_specs: Array = [["NameLabel", "Tên hiển thị"], ["Shadow", "Bóng game (ShadowCaster)"], ["CollisionShape2D", "Va chạm"], ["Detect", "Vùng phát hiện"], ["InteractionArea", "Vùng tương tác"], ["IconAnchor", "Emotion – vị trí hiển thị"], ["Audio", "Âm thanh"]]
+	if not npc_mode:
+		component_specs.append(["YSortAnchor", "Y-Sort Anchor – tùy chỉnh thủ công"])
+	for spec in component_specs:
 		builder_box.add_child(HSeparator.new())
 		var check := CheckBox.new()
 		check.text = str(spec[1])
@@ -1428,6 +1474,16 @@ func _build_components(tabs: TabContainer) -> void:
 		if prefix != "Audio":
 			_builder_number(prefix + "_x", "Offset X", -512, 512, 0)
 			_builder_number(prefix + "_y", "Offset Y", -512, 512, 0)
+		if prefix == "YSortAnchor":
+			_label(builder_box, "Chấm hồng và đường ngang: điểm sắp xếp Y-Sort. Bật tùy chỉnh, chọn YSortAnchor trên preview rồi kéo. Tắt để dùng Auto Anchor.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_button(builder_box, "Auto Anchor (trở về tự động)", _builder_sort_auto)
+			_button(builder_box, "Reset offset (0, 0)", _builder_sort_reset)
+		if prefix == "IconAnchor":
+			_label(builder_box, "Bật Emotion, chọn icon mẫu rồi chọn Emotion trên preview để kéo. Offset của icon trong thư viện vẫn được giữ.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			builder_emotion_picker = OptionButton.new()
+			builder_box.add_child(builder_emotion_picker)
+			builder_emotion_picker.item_selected.connect(_builder_emotion_selected)
+			_button(builder_box, "Làm mới danh sách Emotion", _builder_emotion_refresh)
 		if prefix in ["CollisionShape2D", "Detect", "InteractionArea"]:
 			_builder_number(prefix + "_w", "Rộng", 1, 512, 16)
 			_builder_number(prefix + "_h", "Cao", 1, 512, 12)
@@ -1436,16 +1492,9 @@ func _build_components(tabs: TabContainer) -> void:
 			_builder_number("shadow_flatten", "Độ dẹt", 0.01, 2, 0.35)
 			_builder_number("shadow_alpha_low", "Alpha thấp", 0, 1, 0.25)
 			_builder_number("shadow_alpha", "Alpha cao", 0, 1, 0.45)
-			for spec_flip in [["marker_flip_x", "Lật bóng ngang"], ["marker_flip_y", "Lật bóng dọc"]]:
-				var flip_check := CheckBox.new()
-				flip_check.text = str(spec_flip[1])
-				builder_box.add_child(flip_check)
-				builder_controls[spec_flip[0]] = flip_check
-				flip_check.toggled.connect(_builder_changed.bind(str(spec_flip[0])))
-			_builder_number("marker_rotation_degrees", "Xoay bóng (độ)", -180, 180, 0)
 			_builder_number("marker_scale_x", "Scale bóng X", 0.01, 4, 1)
 			_builder_number("marker_scale_y", "Scale bóng Y", 0.01, 4, 1)
-			_button(builder_box, "Reset hướng / scale bóng", _builder_reset_shadow_orientation)
+			_button(builder_box, "Reset scale bóng", _builder_reset_shadow_orientation)
 			_button(builder_box, "Canh gốc bóng theo chân sprite", _builder_snap_shadow)
 		if prefix == "CollisionShape2D":
 			var disabled_check := CheckBox.new()
@@ -1465,11 +1514,12 @@ func _build_components(tabs: TabContainer) -> void:
 	builder_box.add_child(geometry_page)
 	geometry_note = _label(geometry_page, "Hành vi / AI")
 	geometry_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label(geometry_page, "Hành vi sóc (soc.gd)")
+	_label(geometry_page, "Hành vi / kiểm thử trong game")
 	_geometry_number("walk_speed", "Tốc độ đi", 0, 500, 1)
 	_geometry_number("run_speed", "Tốc độ chạy", 0, 500, 1)
 	_geometry_number("icon_time", "Thời gian cảnh báo (giây)", 0, 60, 0.1)
-	_geometry_check("dev_mode", "Đứng yên (dev mode)")
+	_geometry_check("dev_mode", "Đứng yên trong game (Dev Mode)")
+	dev_anim_button = _button(geometry_page, "Dùng animation đang chọn để test", _pick_dev_animation)
 	builder_dialog = ConfirmationDialog.new()
 	builder_dialog.title = "Tạo entity mới"
 	add_child(builder_dialog)
@@ -1507,6 +1557,17 @@ func _builder_changed(value: Variant, key: String) -> void:
 	if builder_busy or not _editable():
 		return
 	builder_data[key] = value
+	if key == "YSortAnchor":
+		var sx := builder_controls["YSortAnchor_x"] as SpinBox
+		var sy := builder_controls["YSortAnchor_y"] as SpinBox
+		if not bool(value):
+			var point: Vector2 = _builder_sort_auto_point()
+			sx.set_value_no_signal(point.x)
+			sy.set_value_no_signal(point.y)
+			builder_data["YSortAnchor_x"] = sx.value
+			builder_data["YSortAnchor_y"] = sy.value
+		sx.editable = bool(value)
+		sy.editable = bool(value)
 	_builder_sync_geometry(key, value)
 	_mark_dirty()
 	builder_preview.queue_redraw()
@@ -1520,7 +1581,10 @@ func _builder_load() -> void:
 	if _editable():
 		scene = ResourceLoader.load(selected_path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	var state: SceneState = scene.get_state() if scene != null else null
-	for key in ["NameLabel", "Shadow", "CollisionShape2D", "Detect", "InteractionArea", "IconAnchor", "Audio"]:
+	var component_keys: Array[String] = ["NameLabel", "Shadow", "CollisionShape2D", "Detect", "InteractionArea", "IconAnchor", "Audio"]
+	if not npc_mode:
+		component_keys.append("YSortAnchor")
+	for key in component_keys:
 		var props: Dictionary = _scene_props(state, key) if state != null else {}
 		if key == "NameLabel" and npc_mode and props.is_empty() and state != null:
 			props = _scene_props(state, "Name")
@@ -1528,6 +1592,11 @@ func _builder_load() -> void:
 		builder_data[key] = not props.is_empty()
 		builder_data[key + "_managed"] = bool(props.get("metadata/hvm_builder", false))
 		var pos: Vector2 = props.get("position", Vector2.ZERO)
+		if key == "YSortAnchor":
+			if props.is_empty():
+				pos = _builder_sort_auto_point()
+			# This dedicated marker is safe to remove to restore Auto Anchor.
+			builder_data[key + "_managed"] = true
 		if key == "NameLabel":
 			pos = Vector2(float(props.get("offset_left", -24)), float(props.get("offset_top", -36)))
 			builder_data["label_text"] = str(props.get("text", selected_path.get_file().get_basename()))
@@ -1541,6 +1610,11 @@ func _builder_load() -> void:
 			builder_data["shadow_alpha_low"] = float(props.get("alpha_low", 0.25))
 			for setting in _shadow_orientation_defaults():
 				builder_data[setting] = props.get(setting, _shadow_orientation_defaults()[setting])
+		if key == "IconAnchor":
+			if props.is_empty():
+				pos = Vector2.ZERO
+			builder_data["emotion_anchor_scale"] = props.get("scale", Vector2.ONE)
+			builder_data["emotion_anchor_rotation"] = float(props.get("rotation", 0.0))
 		if key == "CollisionShape2D":
 			builder_data["collision_disabled"] = bool(props.get("disabled", false))
 		if key != "Audio":
@@ -1566,6 +1640,8 @@ func _builder_load() -> void:
 		elif control is SpinBox:
 			control.set_value_no_signal(float(value))
 			control.editable = _editable()
+			if key in ["YSortAnchor_x", "YSortAnchor_y"]:
+				control.editable = control.editable and bool(builder_data.get("YSortAnchor", false))
 			if key.ends_with("_w") or key.ends_with("_h"):
 				control.editable = control.editable and bool(builder_data.get(str(key).trim_suffix("_w").trim_suffix("_h") + "_rect_supported", true))
 		elif control is LineEdit:
@@ -1574,6 +1650,7 @@ func _builder_load() -> void:
 	builder_before = builder_data.duplicate(true)
 	builder_note.text = "Thêm node còn thiếu; node gốc được bảo vệ; node do Builder tạo có thể gỡ. Chỉnh xong bấm Áp dụng & lưu scene. Vùng phát hiện/tương tác mới chưa có AI xử lý."
 	builder_busy = false
+	_builder_emotion_refresh()
 	builder_preview.queue_redraw()
 
 func _builder_add_node(parent: Node, child: Node, root: Node) -> void:
@@ -1584,7 +1661,10 @@ func _builder_add_node(parent: Node, child: Node, root: Node) -> void:
 	undo_manager.add_do_reference(child)
 
 func _builder_apply(root: Node) -> void:
-	for key in ["NameLabel", "CollisionShape2D", "Shadow", "Detect", "InteractionArea", "IconAnchor", "Audio"]:
+	var component_keys: Array[String] = ["NameLabel", "CollisionShape2D", "Shadow", "Detect", "InteractionArea", "IconAnchor", "Audio"]
+	if not npc_mode:
+		component_keys.append("YSortAnchor")
+	for key in component_keys:
 		if builder_data == builder_before and key != "Shadow":
 			continue
 		var existing: Node = root.get_node_or_null(str(builder_data.get("label_node_name", key)) if key == "NameLabel" else key)
@@ -1649,6 +1729,9 @@ func _builder_apply(root: Node) -> void:
 				if marker != null and str(shadow.get("foot_path")) == "../Marker2D" and int(shadow.get("shadow_type")) == 0:
 					_geometry_property(shadow, "anchor_to_marker_pixels", true)
 					_geometry_property(shadow, "anchor_to_sprite_feet", false)
+					_geometry_property(shadow, "marker_flip_x", false)
+					_geometry_property(shadow, "marker_flip_y", false)
+					_geometry_property(shadow, "marker_rotation_degrees", 0.0)
 					for setting in _shadow_orientation_defaults():
 						_geometry_property(shadow, str(setting), builder_data[setting])
 		elif key in ["CollisionShape2D", "Detect", "InteractionArea"]:
@@ -1684,7 +1767,7 @@ func _builder_apply(root: Node) -> void:
 					var rectangle := RectangleShape2D.new()
 					rectangle.size = Vector2(float(builder_data[key + "_w"]), float(builder_data[key + "_h"]))
 					_geometry_property(shape_node, "shape", rectangle)
-		elif key == "IconAnchor":
+		elif key in ["IconAnchor", "YSortAnchor"]:
 			var anchor := existing as Node2D
 			if existing == null:
 				anchor = Marker2D.new()
@@ -1888,16 +1971,96 @@ func _builder_draw() -> void:
 			builder_preview.draw_set_transform_matrix(Transform2D.IDENTITY)
 	if bool(builder_data.get("IconAnchor", false)):
 		var pos := center + Vector2(float(builder_data["IconAnchor_x"]), float(builder_data["IconAnchor_y"])) * z
-		builder_preview.draw_circle(pos, 4, Color(1, 0.75, 0.2))
+		if builder_emotion_texture != null:
+			var anchor_scale: Vector2 = builder_data.get("emotion_anchor_scale", Vector2.ONE)
+			var anchor_rotation: float = float(builder_data.get("emotion_anchor_rotation", 0.0))
+			var anchor_transform := Transform2D(anchor_rotation, anchor_scale * z, 0.0, pos)
+			var icon_offset := Vector2(float(builder_emotion_config.get("x", 0)), float(builder_emotion_config.get("y", -15)))
+			var icon_scale: float = maxf(0.01, float(builder_emotion_config.get("scale", 1)))
+			var icon_size: Vector2 = builder_emotion_texture.get_size() * icon_scale
+			builder_preview.draw_set_transform_matrix(anchor_transform)
+			builder_preview.draw_texture_rect(builder_emotion_texture, Rect2(icon_offset - icon_size * 0.5, icon_size), false)
+			builder_preview.draw_set_transform_matrix(Transform2D.IDENTITY)
+		builder_preview.draw_circle(pos, 3, Color(0.3, 0.85, 1.0))
+		builder_preview.draw_arc(pos, 6, 0, TAU, 20, Color(0.3, 0.85, 1.0), 1.0)
 	if bool(builder_data.get("Shadow", false)):
 		var pos := center + Vector2(float(builder_data["Shadow_x"]), float(builder_data["Shadow_y"])) * z
 		builder_preview.draw_circle(pos, 3, Color(0.95, 0.8, 0.4))
 		builder_preview.draw_arc(pos, 5, 0, TAU, 16, Color(0.95, 0.8, 0.4), 1.0)
+	if not npc_mode and builder_data.has("YSortAnchor_x"):
+		var sort_pos: Vector2 = center + Vector2(float(builder_data["YSortAnchor_x"]), float(builder_data["YSortAnchor_y"])) * z
+		var tint := Color(1.0, 0.42, 0.72, 0.95)
+		builder_preview.draw_line(Vector2(0.0, sort_pos.y), Vector2(builder_preview.size.x, sort_pos.y), tint, 1.0)
+		builder_preview.draw_circle(sort_pos, 4.0, tint)
+		builder_preview.draw_arc(sort_pos, 6.0, 0.0, TAU, 24, Color.WHITE, 1.0)
+		var sort_text: String = "Y-Sort (Manual)" if bool(builder_data.get("YSortAnchor", false)) else "Y-Sort (Auto)"
+		builder_preview.draw_string(builder_preview.get_theme_default_font(), sort_pos + Vector2(9.0, -5.0), sort_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, tint)
+
+func _builder_sort_auto_point() -> Vector2:
+	# Same frame selection and visible-foot convention as Animal runtime.
+	if frames == null:
+		return Vector2.ZERO
+	var normal: Array[StringName] = []
+	for anim in frames.get_animation_names():
+		var name_key: String = str(anim).to_lower()
+		if name_key in ["up", "down", "left", "right"] or name_key.begins_with("idle") or name_key.begins_with("walk") or name_key.begins_with("run"):
+			normal.append(StringName(anim))
+	if normal.is_empty():
+		for anim in frames.get_animation_names():
+			normal.append(StringName(anim))
+	var sprite_pos: Vector2 = geometry_values.get("sprite_pos", Vector2.ZERO)
+	var sprite_scale: Vector2 = geometry_values.get("sprite_scale", Vector2.ONE)
+	var sprite_offset: Vector2 = geometry_values.get("sprite_offset", Vector2.ZERO)
+	var bottom: float = -INF
+	for anim in normal:
+		for i in range(frames.get_frame_count(anim)):
+			var tex: Texture2D = frames.get_frame_texture(anim, i)
+			if tex == null:
+				continue
+			var img: Image = tex.get_image()
+			if img == null or img.is_empty():
+				continue
+			var used: Rect2i = img.get_used_rect()
+			if not used.has_area():
+				continue
+			var edge: float = float(used.end.y)
+			if bool(geometry_values.get("sprite_flip_v", false)):
+				edge = float(img.get_height() - used.position.y)
+			if bool(geometry_values.get("sprite_centered", true)):
+				edge -= float(img.get_height()) * 0.5
+			var foot: Vector2 = sprite_pos + (sprite_offset + Vector2(0.0, edge)) * sprite_scale
+			bottom = maxf(bottom, foot.y)
+	return Vector2(0.0, bottom - 3.0) if bottom != -INF else Vector2.ZERO
+
+func _builder_sort_auto() -> void:
+	if npc_mode or not _editable():
+		return
+	var point: Vector2 = _builder_sort_auto_point()
+	var check := builder_controls["YSortAnchor"] as CheckBox
+	check.button_pressed = false
+	var sx := builder_controls["YSortAnchor_x"] as SpinBox
+	var sy := builder_controls["YSortAnchor_y"] as SpinBox
+	sx.value = point.x
+	sy.value = point.y
+	builder_preview.queue_redraw()
+
+func _builder_sort_reset() -> void:
+	if npc_mode or not _editable():
+		return
+	var check := builder_controls["YSortAnchor"] as CheckBox
+	check.button_pressed = true
+	var sx := builder_controls["YSortAnchor_x"] as SpinBox
+	var sy := builder_controls["YSortAnchor_y"] as SpinBox
+	sx.value = 0.0
+	sy.value = 0.0
+	builder_preview.queue_redraw()
 
 func _builder_drag(event: InputEvent) -> void:
 	if not _editable() or builder_drag_target == null:
 		return
 	var key: String = builder_drag_target.get_item_text(builder_drag_target.selected)
+	if key == "Emotion":
+		key = "IconAnchor"
 	if not bool(builder_data.get(key, false)):
 		builder_dragging = false
 		return
@@ -1924,18 +2087,9 @@ func _builder_snap_shadow() -> void:
 	var tex: Texture2D = frames.get_frame_texture(animation, clampi(player.frame, 0, frames.get_frame_count(animation) - 1))
 	if tex == null:
 		return
-	var signed_scale: Vector2 = geometry_values.get("sprite_scale", Vector2.ONE)
-	var source_flip_y: bool = bool(geometry_values.get("sprite_flip_v", false)) != (signed_scale.y < 0.0)
-	var point: Vector2 = _shadow_contact(tex, source_flip_y)
-	var offset: Vector2 = Vector2(geometry_values.get("sprite_offset", Vector2.ZERO))
-	var centered_sprite: bool = bool(geometry_values.get("sprite_centered", true))
-	if centered_sprite:
-		point -= tex.get_size() * 0.5
-	if bool(geometry_values.get("sprite_flip_h", false)):
-		point.x = (0.0 if centered_sprite else float(tex.get_width())) - point.x
-	if bool(geometry_values.get("sprite_flip_v", false)):
-		point.y = (0.0 if centered_sprite else float(tex.get_height())) - point.y
-	var feet: Vector2 = Vector2(geometry_values.get("sprite_pos", Vector2.ZERO)) + (point + offset) * Vector2(geometry_values.get("sprite_scale", Vector2.ONE))
+	# Same bottom-center contact as the game Player/Pet, no per-frame horizontal shifting.
+	var point := Vector2(0.0, tex.get_height() * 0.5 - SharedShadowProjection.bottom_padding(tex))
+	var feet: Vector2 = Vector2(geometry_values.get("sprite_pos", Vector2.ZERO)) + (point + Vector2(geometry_values.get("sprite_offset", Vector2.ZERO))) * Vector2(geometry_values.get("sprite_scale", Vector2.ONE))
 	var x_spin := builder_controls["Shadow_x"] as SpinBox
 	var y_spin := builder_controls["Shadow_y"] as SpinBox
 	x_spin.value = feet.x
@@ -1944,7 +2098,7 @@ func _builder_snap_shadow() -> void:
 
 
 func _shadow_orientation_defaults() -> Dictionary:
-	return {"marker_flip_x": false, "marker_flip_y": false, "marker_rotation_degrees": 0.0, "marker_scale_x": 1.0, "marker_scale_y": 1.0}
+	return {"marker_scale_x": 1.0, "marker_scale_y": 1.0}
 
 func _builder_reset_shadow_orientation() -> void:
 	if not _editable() or not bool(builder_data.get("Shadow", false)):
@@ -1959,3 +2113,39 @@ func _builder_reset_shadow_orientation() -> void:
 		builder_data[setting] = defaults[setting]
 	_mark_dirty()
 	builder_preview.queue_redraw()
+
+
+func _builder_emotion_refresh() -> void:
+	if not is_instance_valid(builder_emotion_picker):
+		return
+	var previous: String = str(builder_emotion_picker.get_item_metadata(builder_emotion_picker.selected)) if builder_emotion_picker.selected >= 0 else "alert"
+	var catalog: Dictionary = BuilderEmotionLibrary.catalog()
+	builder_emotion_picker.clear()
+	builder_emotion_picker.add_item("Chỉ hiện điểm neo")
+	builder_emotion_picker.set_item_metadata(0, "")
+	var keys: Array = catalog.keys()
+	keys.sort()
+	var chosen: int = 0
+	for id in keys:
+		var d: Dictionary = catalog[id]
+		builder_emotion_picker.add_item(str(d.get("name", id)) + " (" + str(id) + ")")
+		var index: int = builder_emotion_picker.item_count - 1
+		builder_emotion_picker.set_item_metadata(index, str(id))
+		if str(id) == previous:
+			chosen = index
+	if chosen == 0 and not previous.is_empty() and builder_emotion_picker.item_count > 1:
+		chosen = 1
+	builder_emotion_picker.select(chosen)
+	_builder_emotion_selected(chosen)
+
+func _builder_emotion_selected(index: int) -> void:
+	builder_emotion_texture = null
+	builder_emotion_config = {}
+	if index > 0:
+		var id: String = str(builder_emotion_picker.get_item_metadata(index))
+		builder_emotion_config = BuilderEmotionLibrary.catalog().get(id, {})
+		var images: Array[Texture2D] = BuilderEmotionLibrary.frames(builder_emotion_config)
+		if not images.is_empty():
+			builder_emotion_texture = images[images.size() - 1]
+	if is_instance_valid(builder_preview):
+		builder_preview.queue_redraw()

@@ -2,7 +2,8 @@ extends CharacterBody2D
 
 @export var walk_speed := 20
 @export var run_speed := 90
-@export var icon_scene: PackedScene = preload("res://scn/Icons/ChamThan.tscn")
+const EmotionPlayer = preload("res://scripts/Emotion/player.gd")
+@export var icon_scene: PackedScene
 @export var icon_time := 3.0
 
 # 🔥 DEV MODE
@@ -111,27 +112,10 @@ func _on_detect_body_exited(body):
 # ===== ICON =====
 
 func show_icon():
-
-	if icon != null:
-		return
-
-	icon = icon_scene.instantiate()
-	icon_anchor.add_child(icon)
-
-	hide_icon_later()
-
+	EmotionPlayer.show_emotion(self, "alert", 0.0, false, icon_time)
 
 func hide_icon():
-
-	if icon != null:
-		icon.queue_free()
-		icon = null
-
-
-func hide_icon_later():
-
-	await get_tree().create_timer(icon_time).timeout
-	hide_icon()
+	EmotionPlayer.clear_emotion(self)
 
 
 # ===== ANIMATION =====

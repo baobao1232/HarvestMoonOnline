@@ -109,6 +109,18 @@ func _setup_camera_limit():
 # ===============================
 # PHYSICS
 # ===============================
+# Short collision-aware displacement, independent of input and tool animation.
+var _was_fainted: bool = false
+var _hurt_remaining: float = 0.0
+var _hurt_direction: Vector2 = Vector2.ZERO
+const HURT_SECONDS := 0.12
+const HURT_DISTANCE := 8.0
+
+func apply_combat_knockback(away: Vector2) -> void:
+	if not away.is_finite() or away.length_squared() < 0.001: return
+	_hurt_direction = away.normalized()
+	_hurt_remaining = HURT_SECONDS
+
 func _physics_process(delta):
 
 	if not is_inside_tree():
@@ -120,6 +132,26 @@ func _physics_process(delta):
 	if _pet_needs_sync:
 		_sync_companion()
 	_sync_net(delta)
+	if int(SaveManager.player.hp) <= 0:
+		_was_fainted = true
+		_hurt_remaining = 0.0
+		velocity = Vector2.ZERO
+		if anim.sprite_frames.has_animation("faint"):
+			if anim.animation != "faint": anim.play("faint")
+		else: anim.pause()
+		return
+	if _was_fainted:
+		_was_fainted = false
+		anim.play("idle_" + last_dir)
+	if Client.changing_map:
+		_hurt_remaining = 0.0
+	if _hurt_remaining > 0.0:
+		var step: float = minf(float(delta), _hurt_remaining)
+		_hurt_remaining = maxf(0.0, _hurt_remaining - step)
+		# move_and_collide uses the existing body collision mask, no teleport.
+		velocity = Vector2.ZERO
+		move_and_collide(_hurt_direction * (HURT_DISTANCE / HURT_SECONDS) * step)
+		return
 
 	var is_locked := Client.changing_map or DialogManager.is_showing or UIManager.input_mode != "player"
 	if is_locked:
@@ -368,6 +400,7 @@ func _on_anim_finished():
 # INTERACT (nút A)
 # ===============================
 func _process(_delta):
+	if SaveManager.player != null and int(SaveManager.player.hp) <= 0: return
 	if Client.changing_map:
 		return
 

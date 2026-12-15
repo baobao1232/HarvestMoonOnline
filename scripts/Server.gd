@@ -512,6 +512,9 @@ func _finish_api_job(job: Dictionary, r: Dictionary):
 		Dbg.p("✅", job.action)
 		_apply_state(r)
 		_show_confirmed_energy(r)
+		if job.action == "eat" and int(r.get("hp_recovered", 0)) > 0:
+			show_floating_stat("+%d HP" % int(r.hp_recovered), "gain")
+			Net.request_health_refresh()
 	else:
 		Dbg.p("❌", job.action, ":", r.get("msg", ""))
 		if job.action in ["till", "water", "plant", "harvest", "refill_water", "eat"]:

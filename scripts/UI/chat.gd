@@ -238,11 +238,14 @@ func _command(line: String):
 			_sys("/shop <tên NPC>  - mở shop để test (ví dụ /shop Jeff hoặc /shop Saibara)")
 			if Server.is_admin:
 				_sys("/give <item_id> [số lượng]  - nhận vật phẩm")
+				_sys("/give money <số lượng>  - nhận tiền G")
+				_sys("/give crystals <số lượng>  - nhận pha lê")
 				_sys("/items  - xem danh sách item_id")
 				_sys("/tp npc <tên NPC> - tới NPC")
 				_sys("/tp map <tên map> - tới map")
 				_sys("/tp spawn <marker> - tới marker trong map hiện tại")
 				_sys("/tp - danh sách map và NPC")
+				_sys("/animal debug - bật/tắt thông tin AI")
 				_sys("/time <giờ> [phút]  - đặt giờ (hoặc: sang, trua, chieu, toi, khuya)")
 		"crystals":
 			if not Server.is_admin:
@@ -264,6 +267,13 @@ func _command(line: String):
 			_cmd_tele(parts)
 		"tp":
 			_cmd_tp(parts)
+		"animal":
+			if not Server.is_admin:
+				_err("Bạn không có quyền dùng lệnh này")
+			elif parts.size() != 2 or parts[1].to_lower() != "debug":
+				_sys("Dùng: /animal debug")
+			elif is_instance_valid(Net.animal_world):
+				_sys("Animal debug: " + ("ON" if Net.animal_world.toggle_debug() else "OFF"))
 		"items":
 			if not Server.is_admin:
 				_err("Bạn không có quyền dùng lệnh này")
@@ -320,6 +330,10 @@ func _cmd_give(parts: PackedStringArray):
 		return
 
 	var item_id := parts[1]
+	var currency := item_id.to_lower()
+	if currency in ["money", "gold", "crystal", "crystals", "phale", "pha_le"]:
+		_cmd_give_currency(parts, currency)
+		return
 	var amount := 1
 	if parts.size() >= 3:
 		amount = int(parts[2])
@@ -340,6 +354,28 @@ func _cmd_give(parts: PackedStringArray):
 		else:
 			_err(str(r.get("msg", "Không give được")))
 	)
+func _cmd_give_currency(parts: PackedStringArray, currency: String) -> void:
+	if not Server.is_admin:
+		_err("Bạn không có quyền dùng lệnh này")
+		return
+	if parts.size() != 3 or not parts[2].is_valid_int():
+		_err("Dùng: /give money <số lượng> hoặc /give crystals <số lượng>")
+		return
+	var amount: int = int(parts[2])
+	var is_gold: bool = currency in ["money", "gold"]
+	var limit: int = 100000000 if is_gold else 100000
+	if amount < 1 or amount > limit:
+		_err("Số lượng phải từ 1 đến %d" % limit)
+		return
+	var field: String = "gold" if is_gold else "crystals"
+	var unit: String = "G" if is_gold else "pha lê"
+	Server.api("grant_currency", {"currency": field, "amount": amount}, func(r):
+		if r.get("ok", false):
+			_sys("Đã nhận %d %s. Số dư: %d %s" % [int(r.get("granted", 0)), unit, int(r.get(field, 0)), unit], "#9dff9d")
+		else:
+			_err(str(r.get("msg", "Không thể cấp tiền.")))
+	)
+
 # ===============================
 # TELEPORT
 # ===============================

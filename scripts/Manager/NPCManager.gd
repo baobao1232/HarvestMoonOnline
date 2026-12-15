@@ -896,6 +896,9 @@ func _on_npc_talk_result(nonce: int, result: int):
 		_talk_timer = 2.0
 		if result == TalkResult.JEFF_SHOP:
 			UIManager.open(load("res://scn/UI/JeffShop.tscn"), null, "jeff_shop")
+		elif str(_talk_npc.npc_id).to_lower() in ["lilla", "lillia", "barley"]:
+			var shop_scene: String = "res://scn/UI/BarleyShop.tscn" if str(_talk_npc.npc_id).to_lower() == "barley" else "res://scn/UI/LillaShop.tscn"
+			UIManager.open(load(shop_scene), null, "livestock_shop")
 		else:
 			_talk_npc.begin_dialog()
 
@@ -915,7 +918,7 @@ func _show_busy_bubble(npc: Node2D):
 func _process(delta):
 	if not is_instance_valid(_talk_npc):
 		return
-	if not _talk_pending and not DialogManager.is_showing and UIManager.input_mode != "jeff_shop":
+	if not _talk_pending and not DialogManager.is_showing and UIManager.input_mode not in ["jeff_shop", "livestock_shop"]:
 		_end_local_talk(false)
 		return
 	_talk_timer -= delta
@@ -934,7 +937,7 @@ func _end_local_talk(close_dialog: bool):
 	Net.send_npc_talk(_talk_npc.npc_id, _talk_nonce, "stop")
 	_talk_npc = null
 	if close_dialog and not _talk_pending:
-		if UIManager.input_mode == "jeff_shop":
+		if UIManager.input_mode in ["jeff_shop", "livestock_shop"]:
 			UIManager.close()
 		else:
 			DialogManager.force_close()
@@ -999,3 +1002,19 @@ func can_use_jeff_shop(peer: int, player: Dictionary) -> bool:
 	if not talk.get("shop", false) or talk.peer != peer or talk.revision != player.revision or talk.expires <= Time.get_ticks_msec():
 		return false
 	return _jeff_at_counter(sim) and player.has_pos and sim.nodes.Jeff.global_position.distance_to(player.pos) <= TALK_RANGE
+
+
+func can_use_livestock_shop(peer: int, player: Dictionary, shop: String) -> bool:
+	if shop not in ["Lilla", "Barley"] or not player.get("has_pos",false): return false
+	if Time.get_ticks_msec() - int(player.get("farm_state_at", -10000)) > 1500: return false
+	var sim: Dictionary = _simulation_maps.get(player.map,{})
+	if sim.is_empty() or not sim.get("ready",false): return false
+	var ids: Array = ["lilla","lillia"] if shop == "Lilla" else ["barley"]
+	for id in sim.nodes:
+		if str(id).to_lower() not in ids: continue
+		var actor = sim.nodes[id]
+		var talk: Dictionary = sim.talks.get(id,{})
+		if not is_instance_valid(actor) or talk.is_empty(): continue
+		if int(talk.peer) != peer or int(talk.revision) != int(player.revision) or int(talk.expires) <= Time.get_ticks_msec(): continue
+		if actor.global_position.distance_to(player.pos) <= TALK_RANGE: return true
+	return false

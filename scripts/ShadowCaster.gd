@@ -1,5 +1,7 @@
 extends Sprite2D
 
+const ShadowProjection = preload("res://scripts/ShadowProjection.gd")
+
 enum ShadowType {
 	PLAYER,
 	TREE,
@@ -12,12 +14,11 @@ enum ShadowType {
 @export var trunk_path : NodePath
 @export var foot_path : NodePath
 @export var anchor_to_sprite_feet := false
-# Opt-in for editor-built animals/NPCs; legacy shadows keep their original behavior.
+# Legacy serialized names retained. Marker selects an explicit origin, not a separate projection.
 @export var anchor_to_marker_pixels := false
-# Manual orientation overrides for marker-anchored entity shadows only.
-@export var marker_flip_x := false
-@export var marker_flip_y := false
-@export var marker_rotation_degrees: float = 0.0
+@export var marker_flip_x := false # obsolete; ignored
+@export var marker_flip_y := false # obsolete; ignored
+@export var marker_rotation_degrees: float = 0.0 # obsolete; ignored
 @export var marker_scale_x: float = 1.0
 @export var marker_scale_y: float = 1.0
 
@@ -41,8 +42,6 @@ var target
 var trunk
 var foot
 var _frame_bottom_padding := {}
-var _marker_contacts: Dictionary = {}
-var _marker_top_contacts: Dictionary = {}
 var _lamp_revision := -1
 var _lamp_base := Vector2.INF
 var _cached_lamp := {}
@@ -92,21 +91,23 @@ func _process(_delta):
 	else:
 		return
 
+	var marker_anchor: bool = anchor_to_marker_pixels and foot != null and shadow_type == ShadowType.PLAYER
+	var feet_anchor: bool = anchor_to_sprite_feet or marker_anchor
+	var size_x: float = maxf(0.01, marker_scale_x) if marker_anchor else 1.0
+	var size_y: float = maxf(0.01, marker_scale_y) if marker_anchor else 1.0
 	offset = Vector2(0, -texture.get_height() * 0.5)
-	var marker_mode: bool = anchor_to_marker_pixels and foot != null
-	var source_flip_x: bool = bool(target.flip_h) != (target.scale.x < 0.0)
-	var source_flip_y: bool = bool(target.flip_v) != (target.scale.y < 0.0)
-	if marker_mode:
-		var contact: Vector2 = _marker_contact(texture, source_flip_y)
-		# The transform handles flips around the contact. Do not also flip the Sprite2D.
-		flip_h = false
-		flip_v = false
-		offset = texture.get_size() * 0.5 - contact
-	elif anchor_to_sprite_feet:
+	if feet_anchor:
 		offset.y += _bottom_padding(texture)
 
+	# Reverse only marker-based animal Down silhouettes, not the light direction.
+	var reverse_down: bool = false
+	if target is AnimatedSprite2D:
+		reverse_down = ShadowProjection.animal_down_reversed(target.animation, marker_anchor)
+	if reverse_down:
+		offset.y = ShadowProjection.silhouette_offset_y(texture.get_height(), _bottom_padding(texture), true)
+	var silhouette_sign: float = -1.0 if reverse_down else 1.0
 	var base: Vector2 = get_base_position()
-	var w: float = get_width_scale()
+	var w: float = get_width_scale() * size_x
 
 	# ===== TỐI / CHẠNG VẠNG: bóng từ đèn đường =====
 	if h < 0.15:
@@ -120,31 +121,32 @@ func _process(_delta):
 			visible = false
 			return
 
-		var source: Vector2 = lamp.ground_pos if anchor_to_sprite_feet else lamp.pos
+		var source: Vector2 = lamp.ground_pos if feet_anchor else lamp.pos
 		var off: Vector2 = base - source
 		var dist: float = off.length()
-		if anchor_to_sprite_feet and dist <= 0.01:
+		if feet_anchor and dist <= 0.01:
 			visible = false
 			return
 		var dir_l: Vector2 = off / dist if dist > 0.01 else Vector2(0, 1)
 
 		# độ dài bóng: xa đèn thì dài hơn, gần chân đèn thì ngắn
-		var min_length := 0.0 if anchor_to_sprite_feet else 0.15
+		var min_length := 0.0 if feet_anchor else 0.15
 		var len_k: float = clampf(dist / lamp_skew_div, min_length, lamp_skew_max)
 		var x_axis := Vector2(w, 0.0)
-		if anchor_to_sprite_feet:
+		if feet_anchor:
 			# Keep the silhouette wide when the light is directly to either side.
 			var side := Vector2(-dir_l.y, dir_l.x)
 			x_axis = side * w if side.x >= 0.0 else -side * w
 
 		# cột Y: đỉnh sprite (local y = -1 đơn vị chiều cao) đổ về hướng dir_l
 		# dấu "-" vì local y của đỉnh là âm
-		var y_axis: Vector2 = -dir_l * len_k
+		var y_axis: Vector2 = -dir_l * len_k * size_y * silhouette_sign
 
-		if marker_mode:
-			x_axis = _marker_axis(x_axis, source_flip_x, marker_flip_x, marker_scale_x, marker_rotation_degrees)
-			y_axis = _marker_axis(y_axis, source_flip_y, marker_flip_y, marker_scale_y, marker_rotation_degrees)
-		global_transform = Transform2D(x_axis, y_axis, base)
+		global_transform = Transform2D(
+			x_axis,
+			y_axis,
+			base
+		)
 		modulate.a = lamp_alpha * lamp.k * lamp.k
 		visible = true
 		return
@@ -154,20 +156,12 @@ func _process(_delta):
 
 	# Bóng player luôn bắt đầu sát chân
 	var origin: Vector2 = base
-	if not anchor_to_sprite_feet and not (anchor_to_marker_pixels and foot != null):
+	if not feet_anchor:
 		origin += dir * push
 		origin.y += -1.0 if shadow_type == ShadowType.PLAYER else foot_offset
 
-	var sx2: float = dir.x * lerpf(skew_max, skew_min, h)
-	var sy: float = lerpf(min_flatten, flatten, absf(dir.y)) * lerpf(1.0, 0.6, h)
-
-	var x_axis := Vector2(w, 0.0)
-	var y_axis := Vector2(-sx2, -sy)
-	if marker_mode:
-		# Preserve sprite orientation in daylight; sunlight still controls shear and flattening.
-		x_axis = _marker_axis(x_axis, source_flip_x, marker_flip_x, marker_scale_x, marker_rotation_degrees)
-		y_axis = _marker_axis(Vector2(-sx2, sy), source_flip_y, marker_flip_y, marker_scale_y, marker_rotation_degrees)
-	global_transform = Transform2D(x_axis, y_axis, origin)
+	var axes: Transform2D = ShadowProjection.daylight_axes(dir, h, w, skew_max, skew_min, min_flatten, flatten)
+	global_transform = Transform2D(axes.x, axes.y * size_y * silhouette_sign, origin)
 
 	modulate.a = lerpf(alpha_low, alpha_high, h)
 	visible = true
@@ -176,7 +170,7 @@ func _process(_delta):
 # BASE POSITION
 # ===============================
 func get_base_position() -> Vector2:
-	if anchor_to_marker_pixels and foot != null:
+	if anchor_to_marker_pixels and foot != null and shadow_type == ShadowType.PLAYER:
 		return foot.global_position
 
 	match shadow_type:
@@ -208,13 +202,7 @@ func get_base_position() -> Vector2:
 # ===============================
 func _bottom_padding(frame: Texture2D) -> float:
 	if not _frame_bottom_padding.has(frame):
-		var image := frame.get_image()
-		var padding := 0.0
-		if image != null and not image.is_empty():
-			var bounds := image.get_used_rect()
-			if bounds.has_area():
-				padding = image.get_height() - bounds.end.y
-		_frame_bottom_padding[frame] = padding
+		_frame_bottom_padding[frame] = ShadowProjection.bottom_padding(frame)
 	return _frame_bottom_padding[frame]
 
 
@@ -236,32 +224,3 @@ func _find_lamp(base: Vector2) -> Dictionary:
 		_lamp_revision = ShadowManager.lamp_revision
 		_lamp_base = base
 	return _cached_lamp
-
-func _marker_axis(axis: Vector2, source_flip: bool, manual_flip: bool, factor: float, degrees: float) -> Vector2:
-	return (axis * maxf(0.01, factor) * (-1.0 if source_flip != manual_flip else 1.0)).rotated(deg_to_rad(degrees))
-
-func _marker_contact(frame: Texture2D, top: bool = false) -> Vector2:
-	var cache: Dictionary = _marker_top_contacts if top else _marker_contacts
-	if not cache.has(frame):
-		cache[frame] = _shadow_contact(frame, top)
-	return cache[frame]
-
-# Bottom edge of the lowest visible pixel nearest the horizontal center.
-func _shadow_contact(tex: Texture2D, top: bool = false) -> Vector2:
-	var image: Image = tex.get_image()
-	if image == null or image.is_empty():
-		return Vector2(tex.get_width() * 0.5, 0.0 if top else tex.get_height())
-	if image.is_compressed() and image.decompress() != OK:
-		return Vector2(tex.get_width() * 0.5, 0.0 if top else tex.get_height())
-	var bounds: Rect2i = image.get_used_rect()
-	if not bounds.has_area():
-		return Vector2(tex.get_width() * 0.5, 0.0 if top else tex.get_height())
-	var y: int = bounds.position.y if top else bounds.end.y - 1
-	var mid: float = image.get_width() * 0.5
-	var best: float = mid
-	var distance: float = INF
-	for x in range(bounds.position.x, bounds.end.x):
-		if image.get_pixel(x, y).a > 0.0 and absf(x + 0.5 - mid) < distance:
-			best = x + 0.5
-			distance = absf(best - mid)
-	return Vector2(best, float(y) if top else y + 1.0)

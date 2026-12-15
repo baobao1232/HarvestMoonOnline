@@ -14,5 +14,31 @@
 		"react": false,
 		"stress_decay": 5.0,
 		"stress_gain": 10.0
+	},
+	"res://scn/animals/wild/snake.tscn": {
+		"alert": "alert",
+		"anger_at": 60.0,
+		"angry": "gi_n",
+		"angry_time": 5.0,
+		"attack_distance": 12.0,
+		"avoid_obstacles": true,
+		"bite_animation": "",
+		"bite_cooldown": 0.5,
+		"calm_time": 5.0,
+		"chase_range": 150.0,
+		"chase_timeout": 10.0,
+		"cooldown": 1.0,
+		"duration": 2.0,
+		"fear": "alert",
+		"fear_at": 30.0,
+		"lost": "",
+		"personality": "defensive",
+		"pursuit_factor": 1.5,
+		"react": true,
+		"return_home": true,
+		"stress_decay": 5.0,
+		"stress_gain": 30.0,
+		"stress_memory": 5.0,
+		"threat_animation": "khe"
 	}
 }

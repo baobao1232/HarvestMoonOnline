@@ -48,6 +48,7 @@ static func entry(it: ItemData) -> Dictionary:
 	elif t == 0 and 0 in it.tags:
 		out["type"] = "food"
 		out["energy_restore"] = int(it.energy_restore)
+		out["hp_restore"] = maxi(0, int(it.hp_restore))
 	return out
 
 static func crop(it: ItemData) -> Dictionary:
@@ -115,7 +116,7 @@ static func build() -> Dictionary:
 		var prefix: String = str(id) + ": "
 		if it.icon == null:
 			errors.append(prefix + "Thiếu icon.")
-		if it.max_stack < 1 or it.price < 0 or it.energy_restore < 0:
+		if it.max_stack < 1 or it.price < 0 or it.energy_restore < 0 or it.hp_restore < 0:
 			errors.append(prefix + "Max stack, giá hoặc năng lượng không hợp lệ.")
 		var data := entry(it)
 		if data.is_empty():
@@ -168,7 +169,7 @@ static func prepare(path: String) -> Dictionary:
 			elif previous[section][id] is Dictionary:
 				# Preserve extra backend fields that this exporter does not own.
 				for key in previous[section][id]:
-					if not key in ["max", "price", "type", "tool", "equip_slot", "energy_restore", "grow", "stages", "need_water", "harvest", "regrow", "regrow_days", "wither_days", "seasons"]:
+					if not key in ["max", "price", "type", "tool", "equip_slot", "energy_restore", "hp_restore", "grow", "stages", "need_water", "harvest", "regrow", "regrow_days", "wither_days", "seasons"]:
 						next[section][id][key] = previous[section][id][key]
 	for id in next.items:
 		if not previous.items.has(id):

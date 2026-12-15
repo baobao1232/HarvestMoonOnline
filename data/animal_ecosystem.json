@@ -1,0 +1,24 @@
+{
+	"res://scn/animals/ga_con.tscn": {
+		"enabled": false,
+		"growth_stages": [
+			{
+				"day": 0,
+				"scene": "res://scn/Animals/ga_con.tscn"
+			},
+			{
+				"day": 10,
+				"scene": "res://scn/Animals/ga.tscn"
+			}
+		],
+		"hit_happiness_loss": 10,
+		"kind": "livestock",
+		"lifespan_max": 250,
+		"lifespan_min": 150,
+		"mature_days": 14,
+		"natural_actions": [],
+		"old_days": 80,
+		"produce_days": 14,
+		"products": []
+	}
+}

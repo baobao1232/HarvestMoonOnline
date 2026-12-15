@@ -1,0 +1,53 @@
+{
+	"res://scn/animals/wild/snake.tscn": {
+		"cooldown": 0.5,
+		"damage": 5.0,
+		"debug": true,
+		"directions": {
+			"down": {
+				"animation": "down",
+				"h": 10.0,
+				"hit_frame": 1.0,
+				"manual_position": true,
+				"w": 10.0,
+				"x": 0.0,
+				"y": -6.0
+			},
+			"left": {
+				"animation": "left",
+				"h": 10.0,
+				"hit_frame": 1.0,
+				"manual_position": true,
+				"w": 10.0,
+				"x": -12.0,
+				"y": -18.0
+			},
+			"right": {
+				"animation": "right",
+				"h": 10.0,
+				"hit_frame": 1.0,
+				"manual_position": true,
+				"w": 10.0,
+				"x": 13.0,
+				"y": -17.0
+			},
+			"up": {
+				"animation": "up",
+				"h": 10.0,
+				"hit_frame": 1.0,
+				"manual_position": true,
+				"w": 10.0,
+				"x": 0.0,
+				"y": -25.0
+			}
+		},
+		"enabled": true,
+		"front_layout_version": 2,
+		"h": 20.0,
+		"hit_frame": 1.0,
+		"max_hp": 20.0,
+		"w": 20.0,
+		"x": 0.0,
+		"y": 12.0
+	}
+}

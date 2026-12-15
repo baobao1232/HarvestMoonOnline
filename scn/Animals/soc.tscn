@@ -152,6 +152,9 @@ size = Vector2(29, 27)
 texture_filter = 1
 position = Vector2(30, 35)
 script = ExtResource("1_gjfde")
+dev_mode = true
+metadata/hvm_dev_mode = true
+metadata/hvm_dev_animation = "down"
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1924493303]
 position = Vector2(0, -16)
@@ -163,10 +166,10 @@ position = Vector2(0.44, -14.62)
 shape = SubResource("RectangleShape2D_66at5")
 
 [node name="NameLabel" type="Label" parent="." unique_id=127191092]
-offset_left = -5.69
-offset_top = -33.75
-offset_right = 48.31
-offset_bottom = 11.25
+offset_left = -6.12
+offset_top = -33.87
+offset_right = 47.88
+offset_bottom = 11.130001
 scale = Vector2(0.2, 0.2)
 theme_override_font_sizes/font_size = 32
 text = "Sóc"
@@ -179,7 +182,7 @@ position = Vector2(-0.44, -16)
 shape = SubResource("RectangleShape2D_a3m74")
 
 [node name="IconAnchor" type="Node2D" parent="." unique_id=1122880317]
-position = Vector2(0, -18)
+position = Vector2(0.13, -28.87)
 
 [node name="Shadow" type="Sprite2D" parent="." unique_id=287725730]
 script = ExtResource("3_tqnk2")
@@ -193,6 +196,10 @@ flatten = 1.0
 position = Vector2(-0.67, -15.58)
 
 [node name="Audio" type="AudioStreamPlayer2D" parent="." unique_id=229341074]
+metadata/hvm_builder = true
+
+[node name="YSortAnchor" type="Marker2D" parent="." unique_id=662564634]
+position = Vector2(0, -13)
 metadata/hvm_builder = true
 
 [connection signal="body_entered" from="Detect" to="." method="_on_detect_body_entered"]

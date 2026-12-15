@@ -1,0 +1,18 @@
+{
+  "Lilla": {
+    "ga_con": {
+      "name": "Gà con",
+      "price": 600,
+      "description": "Gà con. Nuôi lớn để cung cấp sản phẩm.",
+      "scene": "res://scn/Animals/ga_con.tscn",
+      "icon": "res://Assest/Character/Animals/farm/gacon/down.png",
+      "region": [
+        0,
+        0,
+        32,
+        32
+      ]
+    }
+  },
+  "Barley": {}
+}

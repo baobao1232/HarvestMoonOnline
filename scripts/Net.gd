@@ -314,6 +314,7 @@ func srv_register(ticket: String, map: String, revision: int):
 	players[id] = {"name": identity.name, "character_id": identity.sub, "generation": generation, "room": "", "revision": -1}
 	cl_registered.rpc_id(id, revision)
 	_enter_room(id, map, revision)
+	_combat_hp_request(id, 0, Vector2.ZERO)
 
 
 func _reject_replaced_peer(transport: ENetMultiplayerPeer, id: int):
@@ -364,6 +365,11 @@ func srv_state(revision: int, pos: Vector2, anim: String, ts: float, item: Strin
 	player.ts = ts
 	player.has_pos = true
 	player["farm_state_at"] = Time.get_ticks_msec()
+	if int(player.get("combat_hp", -1)) == 0 and same_map(str(player.map), PRIVATE_FARM) and pos.distance_to(RECOVERY_SPAWN) <= 4.0:
+		var now := Time.get_ticks_msec()
+		if now - int(player.get("recovery_attempt_at", -10000)) >= 2000:
+			player.recovery_attempt_at = now
+			_combat_hp_request(id, 0, Vector2.ZERO, true)
 
 	for pid in _rooms[player.room]:
 		if pid != id:
@@ -822,11 +828,17 @@ func cl_animals(revision: int, path: String, states: Dictionary) -> void:
 # The high-frequency player interpolation stream is unchanged.
 func _process(delta: float) -> void:
 	if not is_server:
+		_recovery_tick(delta)
 		return
 	_roster_elapsed += delta
 	if _roster_elapsed < 2.0:
 		return
 	_roster_elapsed = 0.0
+	for peer in players.keys():
+		var health_player: Dictionary = players[peer]
+		if bool(health_player.get("health_refresh_pending", false)) and not _combat_hp_pending.has(str(health_player.character_id)):
+			health_player.health_refresh_pending = false
+			_combat_hp_request(int(peer), 0, Vector2.ZERO)
 	for room in _rooms:
 		var members: Dictionary = _rooms[room]
 		for receiver in members:
@@ -866,3 +878,254 @@ func cl_player_roster(revision: int, path: String, roster: Dictionary) -> void:
 	if signature != _roster_signature:
 		_roster_signature = signature
 		print("[HVM NET] roster map=", path, " peers=", roster.size(), " with_pos=", ready_count)
+
+# Combat: only called by authoritative server simulation. No any_peer damage RPC.
+var _combat_hp_pending: Dictionary = {}
+var _recovery_layer: CanvasLayer
+var _recovery_started: bool = false
+var _recovery_wait: float = 0.0
+var _recovery_map_requested: bool = false
+const RECOVERY_SPAWN := Vector2(151, 146)
+
+func _recovery_tick(delta: float) -> void:
+	if Server.player_data == null or int(Server.player_data.hp) > 0:
+		if is_instance_valid(_recovery_layer): _recovery_layer.queue_free()
+		_recovery_layer = null
+		_recovery_started = false
+		_recovery_map_requested = false
+		return
+	if not _recovery_started:
+		_recovery_started = true
+		_recovery_wait = 0.8
+		_recovery_map_requested = false
+		_recovery_layer = CanvasLayer.new()
+		_recovery_layer.layer = 100
+		add_child(_recovery_layer)
+		var shade := ColorRect.new()
+		shade.color = Color(0,0,0,0)
+		_recovery_layer.add_child(shade)
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		shade.mouse_filter = Control.MOUSE_FILTER_STOP
+		var message := Label.new()
+		message.text = "Bạn đã ngất xỉu. Đang trở về trang trại…"
+		message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		shade.add_child(message)
+		message.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		shade.create_tween().tween_property(shade, "color", Color(0,0,0,1), 0.5)
+	_recovery_wait -= delta
+	if _recovery_wait > 0 or Client.changing_map or not online: return
+	var player = SceneManager.player
+	if not is_instance_valid(player): return
+	if same_map(my_map, PRIVATE_FARM) and player.global_position.distance_to(RECOVERY_SPAWN) <= 4.0: return
+	if not _recovery_map_requested or _recovery_wait <= -3.0:
+		_recovery_map_requested = true
+		_recovery_wait = 0.0
+		Server.request_change_map(PRIVATE_FARM, "Spawn")
+
+
+# Read-only refresh: client cannot choose HP or recovery amount.
+func request_health_refresh() -> void:
+	if online and not is_server:
+		srv_health_refresh.rpc_id(1)
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_health_refresh() -> void:
+	if not is_server: return
+	var peer := multiplayer.get_remote_sender_id()
+	var target: Dictionary = players.get(peer, {})
+	if target.is_empty(): return
+	var now := Time.get_ticks_msec()
+	if now - int(target.get("health_refresh_at", -10000)) < 500:
+		target.health_refresh_pending = true
+		return
+	target.health_refresh_at = now
+	if _combat_hp_pending.has(str(target.character_id)):
+		target.health_refresh_pending = true
+		return
+	target.health_refresh_pending = false
+	_combat_hp_request(peer, 0, Vector2.ZERO)
+
+func apply_animal_hit(peer: int, damage: int, away: Vector2) -> void:
+	if not is_server or damage <= 0: return
+	var target: Dictionary = players.get(peer, {})
+	if target.is_empty() or not target.get("has_pos", false): return
+	if int(target.get("combat_hp", 1)) <= 0: return
+	if Time.get_ticks_msec() - int(target.get("farm_state_at", -10000)) > 1500: return
+	_combat_hp_request(peer, clampi(damage, 1, 10000), away)
+
+func _combat_hp_request(peer: int, damage: int, away: Vector2, recover: bool = false) -> void:
+	if not is_server: return
+	var target: Dictionary = players.get(peer, {})
+	if target.is_empty(): return
+	var cid: String = str(target.character_id)
+	if _combat_hp_pending.has(cid): return
+	_combat_hp_pending[cid] = true
+	var generation: int = int(target.generation)
+	var revision: int = int(target.revision)
+	var room: String = str(target.room)
+	var body := JSON.stringify({"cid":cid,"generation":generation,"damage":damage,"recover":recover,"at":int(Time.get_unix_time_from_system()),"nonce":Crypto.new().generate_random_bytes(16).hex_encode()})
+	var signature := Crypto.new().hmac_digest(HashingContext.HASH_SHA256, _auth_secret, ("hvm-combat-hp:" + body).to_utf8_buffer()).hex_encode()
+	Server._post("animal_damage.php", {"body":body,"signature":signature}, func(response: Dictionary):
+		_combat_hp_pending.erase(cid)
+		var current: Dictionary = players.get(peer, {})
+		if current.is_empty() or str(current.character_id) != cid or int(current.generation) != generation: return
+		if not bool(response.get("ok", false)):
+			push_warning("HVM COMBAT HP: " + str(response.get("msg", "API failed")))
+			# A timeout may have committed; read back, never retry damage.
+			if damage > 0: _combat_hp_request(peer, 0, Vector2.ZERO)
+			return
+		var hp: int = int(response.hp)
+		var maximum: int = int(response.max_hp)
+		var dealt: int = int(response.get("dealt", 0))
+		current.combat_hp = hp
+		var same_room: bool = int(current.revision) == revision and str(current.room) == room
+		cl_combat_hp.rpc_id(peer, hp, maximum, dealt if same_room else 0, int(current.revision), away)
+		if dealt > 0 and same_room:
+			for observer in _rooms.get(room, {}):
+				if int(observer) != peer and players.has(observer):
+					cl_combat_flash.rpc_id(observer, peer, int(players[observer].revision), dealt)
+	)
+
+@rpc("authority", "call_remote", "reliable")
+func cl_combat_hp(hp: int, maximum: int, dealt: int, revision: int, away: Vector2) -> void:
+	if not online or Server.player_data == null: return
+	var previous_hp: int = int(Server.player_data.hp)
+	Server.player_data.max_hp = maxi(1, maximum)
+	Server.player_data.hp = clampi(hp, 0, Server.player_data.max_hp)
+	print("[HVM COMBAT HP] ", previous_hp, " -> ", Server.player_data.hp, " dealt=", dealt)
+	if previous_hp == 0 and Server.player_data.hp > 0 and _recovery_started:
+		Server.show_floating_stat("+%d HP" % Server.player_data.hp, "gain")
+		print("[HVM RECOVERY] HP restored at farm")
+	if dealt <= 0 or revision != _map_revision or Client.changing_map: return
+	var player = SceneManager.player
+	if is_instance_valid(player):
+		_combat_damage_popup(player, dealt)
+		_combat_flash(player)
+		if player.has_method("apply_combat_knockback"):
+			player.apply_combat_knockback(away)
+
+@rpc("authority", "call_remote", "reliable")
+func cl_combat_flash(peer: int, revision: int, dealt: int) -> void:
+	if not online or revision != _map_revision or Client.changing_map: return
+	var player = Client.other_players.get(peer)
+	if is_instance_valid(player):
+		_combat_damage_popup(player, dealt)
+		_combat_flash(player)
+
+func _combat_damage_popup(player: Node, dealt: int) -> void:
+	if dealt <= 0 or not is_instance_valid(player) or not player.is_inside_tree() or player.is_queued_for_deletion(): return
+	var occupied: Array[int] = []
+	for child in player.get_children():
+		if child.has_meta("floating_text_lane") and not child.is_queued_for_deletion():
+			occupied.append(int(child.get_meta("floating_text_lane")))
+	var lane := 0
+	while occupied.has(lane):
+		lane += 1
+	var popup := preload("res://scn/UI/FloatingText.tscn").instantiate() as Node2D
+	popup.set_meta("floating_text_lane", lane)
+	var column := 0
+	if lane > 0:
+		column = int((lane + 1) / 2.0) * (1 if lane % 2 == 1 else -1)
+	popup.position = Vector2(column * 29.0, -43.0)
+	player.add_child(popup)
+	popup.call("play_text", "-%d HP" % dealt, "health_loss")
+	var anim := popup.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if anim != null:
+		anim.speed_scale = 1.875
+
+func _combat_flash(player: Node) -> void:
+	# Tint the body and equipment, not the name, pet or shadow.
+	for path in ["AnimatedSprite2D", "layer_non", "layer_ao", "layer_quan", "layer_gangtay", "layer_giay"]:
+		var sprite := player.get_node_or_null(path) as CanvasItem
+		if sprite == null: continue
+		var previous: Variant = null
+		if sprite.has_meta("hvm_hurt_tween"):
+			previous = sprite.get_meta("hvm_hurt_tween")
+		if previous is Tween and previous.is_valid(): previous.kill()
+		var normal: Color = sprite.get_meta("hvm_hurt_color", sprite.self_modulate)
+		sprite.set_meta("hvm_hurt_color", normal)
+		sprite.self_modulate = normal * Color(1.0, 0.22, 0.22, 1.0)
+		var tween := sprite.create_tween()
+		sprite.set_meta("hvm_hurt_tween", tween)
+		tween.tween_property(sprite, "self_modulate", normal, 0.18)
+		tween.tween_callback(func():
+			if is_instance_valid(sprite):
+				sprite.remove_meta("hvm_hurt_color")
+				sprite.remove_meta("hvm_hurt_tween")
+		)
+
+# Livestock shop: server catalog, proximity and session-bound purchase.
+signal livestock_buy_result(key, result)
+var _livestock_buy_busy: Dictionary = {}
+var livestock_order: Dictionary = {}
+
+func livestock_catalog() -> Dictionary:
+	const PATH = "res://data/livestock_shop.json"
+	if not FileAccess.file_exists(PATH): return {}
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	return raw if raw is Dictionary else {}
+
+func request_livestock_buy(order: Dictionary) -> void:
+	if not online: return
+	srv_livestock_buy.rpc_id(1, order)
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_livestock_buy(order: Dictionary) -> void:
+	if not is_server: return
+	var peer: int = multiplayer.get_remote_sender_id()
+	var key: String = str(order.get("key", ""))
+	var player: Dictionary = players.get(peer, {})
+	if player.is_empty() or key.length() != 32: return
+	var cid: String = str(player.character_id)
+	var generation: int = int(player.generation)
+	if _livestock_buy_busy.has(cid):
+		cl_livestock_buy.rpc_id(peer, key, {"ok":false,"retry":true,"msg":"Giao dịch đang xử lý."})
+		return
+	var shop: String = str(order.get("shop", ""))
+	var item: String = str(order.get("item", ""))
+	var animal_name: String = str(order.get("name", "")).strip_edges()
+	if shop not in ["Lilla", "Barley"] or int(player.get("combat_hp", 1)) <= 0:
+		cl_livestock_buy.rpc_id(peer,key,{"ok":false,"retry":true,"msg":"Shop không hợp lệ hoặc nhân vật đang ngất."})
+		return
+	var catalog: Dictionary = livestock_catalog()
+	var group: Variant = catalog.get(shop, {})
+	var entry: Variant = group.get(item, {}) if group is Dictionary else {}
+	if not entry is Dictionary or entry.is_empty() or not bool(entry.get("enabled", true)) or animal_name.is_empty() or animal_name.to_utf8_buffer().size() > 100:
+		cl_livestock_buy.rpc_id(peer,key,{"ok":false,"retry":false,"msg":"Mặt hàng hoặc tên không hợp lệ."})
+		return
+	var price: int = int(entry.get("price", 0))
+	var scene: String = str(entry.get("scene", ""))
+	var eco_script = preload("res://scripts/Animals/ecosystem_config.gd")
+	var all: Dictionary = eco_script.catalog()
+	var cfg: Variant = all.get(scene.to_lower(), {})
+	var stage_only: bool = false
+	for base in all:
+		if str(base).to_lower() == scene.to_lower() or not all[base] is Dictionary: continue
+		var stages: Variant = all[base].get("growth_stages", [])
+		if stages is Array:
+			for stage in stages:
+				if stage is Dictionary and str(stage.get("scene", "")).to_lower() == scene.to_lower(): stage_only = true
+	if price < 1 or price > 100000000 or price != int(order.get("price", -1)) or not eco_script.valid_animal_scene(scene) or not cfg is Dictionary or str(cfg.get("kind", "")) != "livestock" or stage_only:
+		cl_livestock_buy.rpc_id(peer,key,{"ok":false,"retry":false,"msg":"Giá hoặc cấu hình vật nuôi gốc chưa hợp lệ."})
+		return
+	var rules: Dictionary = {"kind":"livestock"}
+	for field in ["mature_days","produce_days","old_days","lifespan_min","lifespan_max","hit_happiness_loss"]:
+		rules[field] = int(cfg.get(field,-1))
+	var body: String = JSON.stringify({"cid":cid,"generation":generation,"at":int(Time.get_unix_time_from_system()),"key":key,"scene":scene,"name":animal_name,"price":price,"rules":rules})
+	var signature: String = Crypto.new().hmac_digest(HashingContext.HASH_SHA256,_auth_secret,("hvm-livestock-buy:"+body).to_utf8_buffer()).hex_encode()
+	_livestock_buy_busy[cid] = true
+	Server._post("livestock_buy.php", {"body":body,"signature":signature},func(result: Dictionary):
+		_livestock_buy_busy.erase(cid)
+		var current: Dictionary = players.get(peer,{})
+		if current.is_empty() or str(current.character_id) != cid or int(current.generation) != generation: return
+		cl_livestock_buy.rpc_id(peer,key,result))
+
+@rpc("authority", "call_remote", "reliable")
+func cl_livestock_buy(key: String, result: Dictionary) -> void:
+	if not online or str(livestock_order.get("key", "")) != key: return
+	if bool(result.get("ok",false)) and Server.player_data != null and result.has("gold"):
+		Server.player_data.gold = int(result.gold)
+	if bool(result.get("ok",false)) or not bool(result.get("retry",true)):
+		livestock_order.clear()
+	livestock_buy_result.emit(key,result)

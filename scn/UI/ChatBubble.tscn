@@ -1,30 +1,27 @@
 [gd_scene format=3 uid="uid://n8qtnvyenajr"]
 
 [ext_resource type="Script" uid="uid://bf0dvd60fjbxj" path="res://scripts/UI/chat_bubble.gd" id="1_bubble"]
+[ext_resource type="Texture2D" uid="uid://cihat18o0m8c5" path="res://scn/UI/chatbox.png" id="2_2h5r3"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bubble"]
-content_margin_left = 14.0
-content_margin_top = 8.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
-bg_color = Color(1, 1, 1, 0.95)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.15, 0.15, 0.15, 0.8)
-corner_radius_top_left = 24
-corner_radius_top_right = 24
-corner_radius_bottom_right = 24
-corner_radius_bottom_left = 24
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_x8kbj"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 10.0
+texture = ExtResource("2_2h5r3")
+texture_margin_left = 5.0
+texture_margin_top = 5.0
+texture_margin_right = 5.0
+texture_margin_bottom = 8.0
 
 [node name="ChatBubble" type="Node2D" unique_id=1151269455]
+texture_filter = 1
 script = ExtResource("1_bubble")
 
 [node name="Panel" type="PanelContainer" parent="." unique_id=978898277]
 unique_name_in_owner = true
 scale = Vector2(0.14, 0.14)
-theme_override_styles/panel = SubResource("StyleBoxFlat_bubble")
+theme_override_styles/panel = SubResource("StyleBoxTexture_x8kbj")
 
 [node name="Label" type="Label" parent="Panel" unique_id=1446826394]
 unique_name_in_owner = true
