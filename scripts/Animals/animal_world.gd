@@ -276,17 +276,22 @@ func _tick_server(dt: float) -> void:
 			var natural_ok: bool = not actions.is_empty() and not pursued and not angry and not was_chasing and not bool(a.get("returning", false)) and float(a.calm_left) <= 0.0
 			if not natural_ok:
 				a.erase("natural_age")
+				a.erase("natural_wait_after")
+				a.natural_wait_left = maxf(float(a.get("natural_wait_left", 0.0)), 1.5)
 				if str(a.state) == "natural":
 					a.state = "idle"
 					a.timer = 0.0
 			else:
+				a.natural_wait_left = maxf(0.0, float(a.get("natural_wait_left", 0.0)) - dt)
 				if a.has("natural_age"):
 					a.natural_age = float(a.natural_age) + dt
 					if float(a.natural_age) >= float(a.natural_duration):
 						a.erase("natural_age")
+						a.natural_wait_left = maxf(0.0, float(a.get("natural_wait_after", 0.0)))
+						a.erase("natural_wait_after")
 						_wander_rest(a, 1.2, 3.0)
-				elif str(a.state) == "idle" and float(a.get("timer", 0.0)) <= dt:
-					# One decision per completed rest, never interrupt a committed walk.
+				elif str(a.state) == "idle" and float(a.get("timer", 0.0)) <= dt and float(a.natural_wait_left) <= 0.0 and int(a.get("walks_since_action", 0)) >= 1:
+					# One configured action attempt after a completed walk/rest cycle.
 					var due: Array[int] = []
 					for i in range(actions.size()):
 						if bool(actions[i].get("enabled", false)): due.append(i)
@@ -295,39 +300,47 @@ func _tick_server(dt: float) -> void:
 					if due.size() > 1 and due.has(previous):
 						due.erase(previous)
 						due.append(previous)
-					if int(a.get("walks_since_action", 0)) < 1 or randf() > 0.55:
-						due.clear()
 					for i in due:
 						var natural: Dictionary = actions[i]
+						var wait_min: float = maxf(0.0, float(natural.get("wait_min", 3.0)))
+						var wait_max: float = maxf(wait_min, float(natural.get("wait_max", 8.0)))
+						var chance: float = clampf(float(natural.get("chance", 30.0)), 0.0, 100.0)
+						if randf() * 100.0 > chance:
+							a.natural_wait_left = randf_range(wait_min, wait_max)
+							break
 						var anim: String = str(natural.get("anim", ""))
 						var mirrored := false
 						if bool(natural.get("directional", false)):
 							var picked: Dictionary = Ecosystem.direction_pick(frames, anim, str(a.face))
 							anim = str(picked.anim)
 							mirrored = bool(picked.flip)
-						if not anim.is_empty():
-							var low := clampi(int(natural.get("repeat_min", 3)), 1, 50)
-							var repeats := randi_range(low, maxi(low, clampi(int(natural.get("repeat_max", 4)), 1, 50)))
-							var count: int = frames.get_frame_count(anim) if frames != null and frames.has_animation(anim) else 0
-							var limits: Vector2i = Ecosystem.direction_range(natural, str(a.face), count)
-							var spec := Vector4i(int(natural.get("mode", 2)), limits.x, limits.y, repeats)
-							var order := Ecosystem.sequence(frames, anim, spec.x, spec.y, spec.z, spec.w)
-							var duration := Ecosystem.sequence_duration(frames, anim, order)
-							if duration > 0.0:
-								a.natural_age = 0.0
-								_wander_reset(a)
-								a.ambient_last = i
-								a.walks_since_action = 0
-								a.natural_duration = duration
-								a.natural_anim = anim
-								a.natural_spec = spec
-								a.natural_flip = mirrored
-								break
+						if anim.is_empty() or frames == null or not frames.has_animation(anim) or frames.get_frame_count(anim) <= 0:
+							a.natural_wait_left = randf_range(wait_min, wait_max)
+							break
+						var low := clampi(int(natural.get("repeat_min", 3)), 1, 50)
+						var repeats := randi_range(low, maxi(low, clampi(int(natural.get("repeat_max", 4)), 1, 50)))
+						var count: int = frames.get_frame_count(anim)
+						var limits: Vector2i = Ecosystem.direction_range(natural, str(a.face), count)
+						var spec := Vector4i(int(natural.get("mode", 2)), limits.x, limits.y, repeats)
+						var order := Ecosystem.sequence(frames, anim, spec.x, spec.y, spec.z, spec.w)
+						var duration := Ecosystem.sequence_duration(frames, anim, order)
+						if duration > 0.0:
+							a.natural_age = 0.0
+							a.natural_wait_after = randf_range(wait_min, wait_max)
+							_wander_reset(a)
+							a.ambient_last = i
+							a.walks_since_action = 0
+							a.natural_duration = duration
+							a.natural_anim = anim
+							a.natural_spec = spec
+							a.natural_flip = mirrored
+							break
+						a.natural_wait_left = randf_range(wait_min, wait_max)
 				if a.has("natural_age"):
 					a.state = "natural"
 					a.nav_path = PackedVector2Array()
 					a.nav_age = 999.0
-					snapshot[id] = {"a":"natural","b":stress,"c":memory,"d":"-","e":temperament,"f":can_chase,"g":float(cfg.anger_at),"h":str(cfg.angry),"i":scene_path,"j":a.pos,"k":a.face,"l":"natural","m":int(a.get("emotion_seq",0)),"n":float(a.emotion_age),"o":str(a.get("emotion_id","")),"p":float(a.get("emotion_duration",alert_duration)),"q":str(a.natural_anim),"r":float(a.natural_age),"u":a.natural_spec,"v":bool(a.get("natural_flip", false))}
+					snapshot[id] = {"a":"natural","b":stress,"c":memory,"d":"-","e":temperament,"f":can_chase,"g":float(cfg.anger_at),"h":str(cfg.angry),"i":scene_path,"j":a.pos,"k":a.face,"l":"natural","m":int(a.get("emotion_seq",0)),"n":float(a.get("emotion_age",alert_duration)),"o":str(a.get("emotion_id","alert")),"p":float(a.get("emotion_duration",alert_duration)),"q":str(a.natural_anim),"r":float(a.natural_age),"u":a.natural_spec,"v":bool(a.get("natural_flip", false))}
 					continue
 			var speed := 0.0
 			var combat_goal := Vector2.INF
@@ -1161,6 +1174,8 @@ func _sync_livestock(states: Dictionary, animals: Array) -> void:
 			animal.d.scene = scene_path
 			animal.erase("natural_age")
 			animal.erase("natural_waits")
+			animal.erase("natural_wait_after")
+			animal.erase("natural_wait_left")
 			animal.state = "idle"
 			animal.timer = 0.0
 			animal.nav_initialized = false
