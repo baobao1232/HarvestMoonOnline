@@ -151,61 +151,20 @@ func _build_interface() -> void:
 	controls.add_child(reset_button)
 
 func _build_preview_world() -> void:
-	_viewport = SubViewport.new()
-	_viewport.name = "PixelViewport"
-	_viewport.size = Vector2i(128, 128)
-	_viewport.transparent_bg = true
-	_viewport.own_world_3d = true
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(_viewport)
+	# The 3D preview is authored in the .tscn so it is visible and editable
+	# in the Scene tree instead of being an invisible runtime-only setup.
+	_viewport = $PixelViewport
 	_texture_rect.texture = _viewport.get_texture()
-
-	var world := Node3D.new()
-	world.name = "PreviewWorld"
-	_viewport.add_child(world)
-
-	_camera_pivot = Node3D.new()
-	_camera_pivot.position = Vector3(0.0, 1.05, 0.0)
-	world.add_child(_camera_pivot)
-	_camera = Camera3D.new()
-	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_camera.size = _camera_size
-	_camera.position = Vector3(0.0, 0.0, _distance)
-	_camera_pivot.add_child(_camera)
-	_camera.current = true
-
-	_key_light = DirectionalLight3D.new()
-	_key_light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
-	_key_light.light_energy = _light_energy
-	world.add_child(_key_light)
-	_fill_light = DirectionalLight3D.new()
-	_fill_light.rotation_degrees = Vector3(-18.0, 145.0, 0.0)
-	_fill_light.light_energy = 0.45
-	world.add_child(_fill_light)
-
-	var environment := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0, 0, 0, 0)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#b8c5dc")
-	env.ambient_light_energy = 0.55
-	environment.environment = env
-	world.add_child(environment)
+	_model_root = $PixelViewport/PreviewWorld/Character
+	_camera_pivot = $PixelViewport/PreviewWorld/CameraPivot
+	_camera = $PixelViewport/PreviewWorld/CameraPivot/Camera3D
+	_key_light = $PixelViewport/PreviewWorld/KeyLight
+	_fill_light = $PixelViewport/PreviewWorld/FillLight
 
 func _load_character() -> void:
-	if not ResourceLoader.exists(MODEL_PATH):
-		_status.text = "Không tìm thấy model: " + MODEL_PATH
+	if not is_instance_valid(_model_root):
+		_status.text = "Scene chưa có node Character. Kiểm tra Pixel3DStudio.tscn."
 		return
-	var packed := load(MODEL_PATH) as PackedScene
-	if packed == null:
-		_status.text = "Không thể load GLB character.glb"
-		return
-	_model_root = packed.instantiate() as Node3D
-	if _model_root == null:
-		_status.text = "Root của GLB không phải Node3D"
-		return
-	_viewport.get_node("PreviewWorld").add_child(_model_root)
 	_animation_player = _find_animation_player(_model_root)
 	if _animation_player:
 		var names := _animation_player.get_animation_list()
@@ -215,9 +174,9 @@ func _load_character() -> void:
 		if not names.is_empty():
 			_animation_player.play(names[0])
 			_animation_select.select(0)
-		_status.text = "Loaded character.glb • %d animations" % names.size()
+		_status.text = "Character đã sẵn sàng • %d animations" % names.size()
 	else:
-		_status.text = "Đã load model • Không tìm thấy AnimationPlayer"
+		_status.text = "Character đã load • Không tìm thấy AnimationPlayer"
 	_fit_camera_to_model()
 
 func _fit_camera_to_model() -> void:
