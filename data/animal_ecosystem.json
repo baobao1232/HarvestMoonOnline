@@ -20,5 +20,26 @@
 		"old_days": 80,
 		"produce_days": 14,
 		"products": []
+	},
+	"res://scn/animals/ga.tscn": {
+		"kind": "livestock",
+		"enabled": false,
+		"natural_actions": [
+			{
+				"enabled": true,
+				"anim": "an_down",
+				"mode": 2,
+				"directional": true,
+				"shared_range": true,
+				"ranges": {},
+				"first": 1,
+				"last": 3,
+				"repeat_min": 2,
+				"repeat_max": 3,
+				"wait_min": 8,
+				"wait_max": 16,
+				"chance": 60
+			}
+		]
 	}
 }
