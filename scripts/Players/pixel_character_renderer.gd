@@ -151,6 +151,6 @@ func _fit_camera() -> void:
 	var largest := maxf(extent.y, maxf(extent.x, extent.z))
 	largest = maxf(largest, 0.5)
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_camera.size = largest * 2.35
+	_camera.size = largest * 4.70
 	_camera.position = center + Vector3(0.0, largest * 0.28, largest * 2.8)
 	_camera.look_at(center, Vector3.UP)
