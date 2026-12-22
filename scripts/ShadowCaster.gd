@@ -79,7 +79,7 @@ func _process(_delta):
 	if target is AnimatedSprite2D:
 		var tex: Texture2D
 		if target.sprite_frames != null and target.sprite_frames.has_animation(target.animation):
-			var frame_count := target.sprite_frames.get_frame_count(target.animation)
+			var frame_count: int = target.sprite_frames.get_frame_count(target.animation)
 			if frame_count > 0:
 				tex = target.sprite_frames.get_frame_texture(target.animation, mini(target.frame, frame_count - 1))
 		if tex != null:
@@ -88,7 +88,7 @@ func _process(_delta):
 		else:
 			# The old 2D sprite is hidden when the GLB renderer is active.
 			# Keep its shadow alive by using the visible 128x128 render texture.
-			var pixel_renderer := target.get_parent().get_node_or_null("PixelCharacterSprite")
+			var pixel_renderer: Sprite2D = target.get_parent().get_node_or_null("PixelCharacterSprite") as Sprite2D
 			if not (pixel_renderer is Sprite2D) or not pixel_renderer.visible or pixel_renderer.texture == null:
 				return
 			texture = pixel_renderer.texture
@@ -191,7 +191,7 @@ func get_base_position() -> Vector2:
 				# The legacy sprite is only an animation controller when the
 				# 3D pixel renderer is active; its old frame bounds are not the
 				# visible model's feet. Anchor to the player body origin.
-				var pixel_renderer := target.get_parent().get_node_or_null("PixelCharacterSprite")
+				var pixel_renderer: Sprite2D = target.get_parent().get_node_or_null("PixelCharacterSprite") as Sprite2D
 				if pixel_renderer is Sprite2D and pixel_renderer.visible:
 					return target.get_parent().global_position
 				var local_feet := Vector2(0, texture.get_height() * 0.5 - _bottom_padding(texture))
