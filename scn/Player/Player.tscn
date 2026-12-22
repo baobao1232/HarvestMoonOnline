@@ -870,7 +870,7 @@ sprite_frames = SubResource("SpriteFrames_bl7xi")
 animation = &"new_animation"
 
 [node name="PixelCharacterViewport" type="SubViewport" parent="."]
-size = Vector2i(128, 128)
+size = Vector2i(32, 32)
 transparent_bg = true
 msaa_3d = 0
 screen_space_aa = 0
