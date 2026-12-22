@@ -39,7 +39,7 @@ func _ready() -> void:
 	scale = Vector2.ONE
 	# Match the old AnimatedSprite2D anchor (-1, -13). The positive offset keeps the feet aligned with the old 2D character anchor.
 	position = Vector2(-1.0, -13.0)
-	offset = Vector2(0.0, 5.5)
+	offset = Vector2.ZERO
 
 	_controller = get_node_or_null(animation_controller_path) as AnimatedSprite2D
 	_viewport = get_node_or_null(viewport_path) as SubViewport
@@ -69,6 +69,10 @@ func _ready() -> void:
 	call_deferred("_fit_camera")
 
 func _process(_delta: float) -> void:
+	# Snap only the visual child to whole screen pixels. CharacterBody2D keeps
+	# its fractional/network movement, while the rendered pixel-art texture
+	# no longer crawls between pixels during movement.
+	global_position = global_position.round()
 	if not _controller or not _pivot:
 		return
 	_sync_direction()
@@ -144,6 +148,6 @@ func _fit_camera() -> void:
 	var largest := maxf(extent.y, maxf(extent.x, extent.z))
 	largest = maxf(largest, 0.5)
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_camera.size = largest * 1.62
+	_camera.size = largest * 2.35
 	_camera.position = center + Vector3(0.0, largest * 0.28, largest * 2.8)
 	_camera.look_at(center, Vector3.UP)
