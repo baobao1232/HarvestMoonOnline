@@ -177,6 +177,12 @@ func get_base_position() -> Vector2:
 
 		ShadowType.PLAYER:
 			if anchor_to_sprite_feet and target is AnimatedSprite2D:
+				# The legacy sprite is only an animation controller when the
+				# 3D pixel renderer is active; its old frame bounds are not the
+				# visible model's feet. Anchor to the player body origin.
+				var pixel_renderer := target.get_parent().get_node_or_null("PixelCharacterSprite")
+				if pixel_renderer is Sprite2D and pixel_renderer.visible:
+					return target.get_parent().global_position
 				var local_feet := Vector2(0, texture.get_height() * 0.5 - _bottom_padding(texture))
 				return target.to_global(target.offset + local_feet)
 			if foot:
