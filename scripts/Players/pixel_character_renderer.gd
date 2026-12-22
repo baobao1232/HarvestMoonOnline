@@ -43,14 +43,13 @@ func _ready() -> void:
 	_pivot = get_node_or_null(pivot_path) as Node3D
 	_camera = get_node_or_null(camera_path) as Camera3D
 
-	if _viewport:
-		texture = _viewport.get_texture()
-	if _controller:
-		_controller.hide()
-	if not _model or not _pivot or not _camera:
-		push_error("PixelCharacterRenderer: thiếu model, pivot hoặc camera.")
+	if not _model or not _pivot or not _camera or not _viewport:
+		push_error("PixelCharacterRenderer: thiếu viewport, model, pivot hoặc camera; giữ sprite 2D cũ.")
 		hide()
 		return
+	texture = _viewport.get_texture()
+	if _controller:
+		_controller.hide()
 
 	_animation_player = _find_animation_player(_model)
 	if _animation_player == null:
