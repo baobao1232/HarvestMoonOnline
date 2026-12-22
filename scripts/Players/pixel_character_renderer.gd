@@ -1,6 +1,6 @@
 extends Sprite2D
-## Renders the rigged 3D player model into a low-resolution transparent viewport.
-## The existing AnimatedSprite2D remains the gameplay animation/state controller.
+## Render the rigged 3D character into a 32x32 pixel viewport.
+## AnimatedSprite2D remains the authoritative gameplay/network animation controller.
 
 const MODEL_ANIMATIONS := {
 	"idle": "Idle",
@@ -10,11 +10,12 @@ const MODEL_ANIMATIONS := {
 	"sickle": "Sickle",
 	"swing": "Chop",
 }
+# The GLB faces the opposite X direction from the old 2D sprite convention.
 const DIRECTION_YAW := {
 	"down": 0.0,
-	"left": 90.0,
+	"left": -90.0,
 	"up": 180.0,
-	"right": -90.0,
+	"right": 90.0,
 }
 
 @export var animation_controller_path: NodePath = ^"../AnimatedSprite2D"
@@ -30,12 +31,16 @@ var _pivot: Node3D
 var _camera: Camera3D
 var _animation_player: AnimationPlayer
 var _active_animation := ""
+var _last_direction := "down"
 
 func _ready() -> void:
 	centered = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	scale = Vector2(0.5, 0.5)
-	offset = Vector2(0.0, -16.0)
+	scale = Vector2.ONE
+	# Match the old AnimatedSprite2D anchor (-1, -13). The small positive
+	# offset compensates for the 32px render's bottom safety margin.
+	position = Vector2(-1.0, -13.0)
+	offset = Vector2(0.0, 5.5)
 
 	_controller = get_node_or_null(animation_controller_path) as AnimatedSprite2D
 	_viewport = get_node_or_null(viewport_path) as SubViewport
@@ -47,6 +52,7 @@ func _ready() -> void:
 		push_error("PixelCharacterRenderer: thiếu viewport, model, pivot hoặc camera; giữ sprite 2D cũ.")
 		hide()
 		return
+
 	texture = _viewport.get_texture()
 	if _controller:
 		_controller.hide()
@@ -64,12 +70,11 @@ func _process(_delta: float) -> void:
 
 func _sync_direction() -> void:
 	var animation_name := String(_controller.animation)
-	var direction := "down"
 	for candidate in ["down", "left", "up", "right"]:
 		if animation_name.ends_with("_" + candidate):
-			direction = candidate
+			_last_direction = candidate
 			break
-	_pivot.rotation_degrees.y = float(DIRECTION_YAW[direction])
+	_pivot.rotation_degrees.y = float(DIRECTION_YAW[_last_direction])
 
 func _sync_animation() -> void:
 	if not _animation_player:
@@ -86,7 +91,10 @@ func _sync_animation() -> void:
 		target = MODEL_ANIMATIONS["sickle"]
 	elif source.begins_with("use_swing"):
 		target = MODEL_ANIMATIONS["swing"]
-	elif source.begins_with("idle_"):
+	elif source.begins_with("use_"):
+		# Unknown legacy tool animations still face the correct direction.
+		target = MODEL_ANIMATIONS["swing"]
+	elif source.begins_with("idle_") or source == "showitem" or source == "raihat":
 		target = MODEL_ANIMATIONS["idle"]
 	if target == _active_animation:
 		return
