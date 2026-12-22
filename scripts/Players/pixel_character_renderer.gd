@@ -72,7 +72,10 @@ func _process(_delta: float) -> void:
 	# Snap only the visual child to whole screen pixels. CharacterBody2D keeps
 	# its fractional/network movement, while the rendered pixel-art texture
 	# no longer crawls between pixels during movement.
-	global_position = global_position.round()
+	var camera_2d := get_viewport().get_camera_2d()
+	if camera_2d:
+		var pixel_step := Vector2.ONE / camera_2d.zoom
+		global_position = (global_position / pixel_step).round() * pixel_step
 	if not _controller or not _pivot:
 		return
 	_sync_direction()
