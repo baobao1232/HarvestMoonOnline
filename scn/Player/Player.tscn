@@ -11,7 +11,6 @@
 [ext_resource type="Script" uid="uid://dn3cau67mbglh" path="res://scripts/ShadowCaster.gd" id="7_jk4fu"]
 [ext_resource type="Texture2D" uid="uid://bvrhy47wituns" path="res://Assest/Character/use_swing_animation.png" id="8_4xpq4"]
 [ext_resource type="Texture2D" uid="uid://cjbliipb88ckj" path="res://Assest/Character/use_water_animation.png" id="8_snuq5"]
-[ext_resource type="Script" uid="uid://do707ulpfn6bj" path="res://scripts/Players/layer_sync.gd" id="10_e6r0q"]
 [ext_resource type="Script" path="res://scripts/Players/pixel_character_renderer.gd" id="11_pixel_renderer"]
 [ext_resource type="PackedScene" path="res://Assest/Character/character.glb" id="12_character_model"]
 
@@ -903,20 +902,10 @@ environment = SubResource("Environment_pixel_character")
 texture_filter = 1
 script = ExtResource("11_pixel_renderer")
 
-[node name="layer_giay" type="AnimatedSprite2D" parent="." unique_id=1393129360]
-script = ExtResource("10_e6r0q")
 
-[node name="layer_quan" type="AnimatedSprite2D" parent="." unique_id=1960526972]
-script = ExtResource("10_e6r0q")
 
-[node name="layer_ao" type="AnimatedSprite2D" parent="." unique_id=733115751]
-script = ExtResource("10_e6r0q")
 
-[node name="layer_gangtay" type="AnimatedSprite2D" parent="." unique_id=1021549266]
-script = ExtResource("10_e6r0q")
 
-[node name="layer_non" type="AnimatedSprite2D" parent="." unique_id=1845404569]
-script = ExtResource("10_e6r0q")
 
 [node name="ToolOverlay" type="Sprite2D" parent="." unique_id=1636970024]
 script = ExtResource("7_b1vre")

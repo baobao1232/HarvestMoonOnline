@@ -137,6 +137,16 @@ enum EquipSlot {
 
 @export var equip_slot : EquipSlot = EquipSlot.NONE
 
+# Modular 3D equipment. Assign a GLB scene to this field in the item resource.
+# The model is attached to the matching bone on the character's GLB skeleton.
+@export_group("3D Equipment")
+@export var equip_model: PackedScene
+@export var equip_bone: StringName = &"" # Empty = use the slot's default bone.
+@export var equip_position := Vector3.ZERO
+@export var equip_rotation_degrees := Vector3.ZERO
+@export var equip_scale := Vector3.ONE
+@export_group("")
+
 
 # ===============================
 # STATS
