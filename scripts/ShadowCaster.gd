@@ -192,8 +192,15 @@ func get_base_position() -> Vector2:
 				# 3D pixel renderer is active; its old frame bounds are not the
 				# visible model's feet. Anchor to the player body origin.
 				var pixel_renderer: Sprite2D = target.get_parent().get_node_or_null("PixelCharacterSprite") as Sprite2D
-				if pixel_renderer is Sprite2D and pixel_renderer.visible:
-					return target.get_parent().global_position
+				if pixel_renderer is Sprite2D and pixel_renderer.visible and pixel_renderer.texture != null:
+					# Anchor to the lowest visible pixel of the rendered GLB texture,
+					# transformed through the renderer's real position and 0.5 scale.
+					var render_texture: Texture2D = pixel_renderer.texture
+					var render_feet_local := Vector2(
+						0.0,
+						render_texture.get_height() * 0.5 - _bottom_padding(render_texture)
+					)
+					return pixel_renderer.to_global(render_feet_local)
 				var local_feet := Vector2(0, texture.get_height() * 0.5 - _bottom_padding(texture))
 				return target.to_global(target.offset + local_feet)
 			if foot:
