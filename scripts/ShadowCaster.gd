@@ -75,14 +75,25 @@ func _process(_delta):
 	var h: float = clampf(float(ShadowManager.sun_height), 0.0, 1.0)
 
 	# ===== TEXTURE =====
+	var renderer_scale := 1.0
 	if target is AnimatedSprite2D:
-		if target.sprite_frames == null:
-			return
-		var tex = target.sprite_frames.get_frame_texture(target.animation, target.frame)
-		if tex == null:
-			return
-		texture = tex
-		flip_h = target.flip_h
+		var tex: Texture2D
+		if target.sprite_frames != null and target.sprite_frames.has_animation(target.animation):
+			var frame_count := target.sprite_frames.get_frame_count(target.animation)
+			if frame_count > 0:
+				tex = target.sprite_frames.get_frame_texture(target.animation, mini(target.frame, frame_count - 1))
+		if tex != null:
+			texture = tex
+			flip_h = target.flip_h
+		else:
+			# The old 2D sprite is hidden when the GLB renderer is active.
+			# Keep its shadow alive by using the visible 128x128 render texture.
+			var pixel_renderer := target.get_parent().get_node_or_null("PixelCharacterSprite")
+			if not (pixel_renderer is Sprite2D) or not pixel_renderer.visible or pixel_renderer.texture == null:
+				return
+			texture = pixel_renderer.texture
+			flip_h = false
+			renderer_scale = absf(pixel_renderer.scale.x)
 	elif target is Sprite2D:
 		if target.texture == null:
 			return
@@ -107,7 +118,7 @@ func _process(_delta):
 		offset.y = ShadowProjection.silhouette_offset_y(texture.get_height(), _bottom_padding(texture), true)
 	var silhouette_sign: float = -1.0 if reverse_down else 1.0
 	var base: Vector2 = get_base_position()
-	var w: float = get_width_scale() * size_x
+	var w: float = get_width_scale() * size_x * renderer_scale
 
 	# ===== TỐI / CHẠNG VẠNG: bóng từ đèn đường =====
 	if h < 0.15:
@@ -161,7 +172,7 @@ func _process(_delta):
 		origin.y += -1.0 if shadow_type == ShadowType.PLAYER else foot_offset
 
 	var axes: Transform2D = ShadowProjection.daylight_axes(dir, h, w, skew_max, skew_min, min_flatten, flatten)
-	global_transform = Transform2D(axes.x, axes.y * size_y * silhouette_sign, origin)
+	global_transform = Transform2D(axes.x, axes.y * size_y * renderer_scale * silhouette_sign, origin)
 
 	modulate.a = lerpf(alpha_low, alpha_high, h)
 	visible = true
