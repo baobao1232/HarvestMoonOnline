@@ -3,6 +3,13 @@
 [ext_resource type="Script" path="res://scripts/Tools/pixel_3d_studio.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://Assest/Character/character.glb" id="2_character"]
 
+[sub_resource type="Environment" id="Environment_preview"]
+background_mode = 1
+background_color = Color(0, 0, 0, 0)
+ambient_light_source = 2
+ambient_light_color = Color(0.721569, 0.772549, 0.862745, 1)
+ambient_light_energy = 0.55
+
 [node name="Pixel3DStudio" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -39,12 +46,5 @@ light_energy = 0.45
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="PixelViewport/PreviewWorld"]
 environment = SubResource("Environment_preview")
-
-[sub_resource type="Environment" id="Environment_preview"]
-background_mode = 1
-background_color = Color(0, 0, 0, 0)
-ambient_light_source = 2
-ambient_light_color = Color(0.721569, 0.772549, 0.862745, 1)
-ambient_light_energy = 0.55
 
 [node name="Character" parent="PixelViewport/PreviewWorld" instance=ExtResource("2_character")]
