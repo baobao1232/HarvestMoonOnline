@@ -53,6 +53,7 @@ func _ready() -> void:
 		return
 
 	texture = _viewport.get_texture()
+	_apply_pixel_material_filter(_model)
 	if _controller:
 		_controller.hide()
 
@@ -114,6 +115,23 @@ func _sync_animation() -> void:
 	if _animation_player.has_animation(target):
 		_animation_player.play(target)
 		_active_animation = target
+
+
+func _apply_pixel_material_filter(root: Node) -> void:
+	# Imported GLB materials default to linear filtering, which softens
+	# texels when the 3D scene is rendered into the pixel viewport.
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		for surface_index in range(mesh_instance.mesh.get_surface_count()):
+			var source_material := mesh_instance.get_active_material(surface_index)
+			if source_material == null:
+				continue
+			var pixel_material := source_material.duplicate(true) as Material
+			if pixel_material is BaseMaterial3D:
+				(pixel_material as BaseMaterial3D).texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				mesh_instance.set_surface_override_material(surface_index, pixel_material)
 
 func _find_animation_player(node: Node) -> AnimationPlayer:
 	if node is AnimationPlayer:
