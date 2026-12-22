@@ -14,6 +14,9 @@ var loop: CheckBox
 var preview: Control
 var icon: Sprite2D
 var sample: Sprite2D
+var character_viewport: SubViewport
+var character_root: Node3D
+var character_animation: AnimationPlayer
 var frames_list: ItemList
 var status: Label
 var path_label: Label
@@ -90,13 +93,10 @@ func _ready() -> void:
 	panel.add_child(preview)
 	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sample = Sprite2D.new()
+	sample.centered = true
+	sample.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	preview.add_child(sample)
-	var tex := load("res://Assest/Character/idle_animation.png") as Texture2D
-	if tex != null:
-		var tile := AtlasTexture.new()
-		tile.atlas = tex
-		tile.region = Rect2(0, 0, mini(64, tex.get_width()), mini(64, tex.get_height()))
-		sample.texture = tile
+	sample.texture = _create_character_preview()
 	icon = Sprite2D.new()
 	preview.add_child(icon)
 	preview.resized.connect(_layout)
@@ -174,6 +174,89 @@ func _ready() -> void:
 	_refresh()
 	if not ids.is_empty(): _select(0)
 	else: _new()
+func _create_character_preview() -> Texture2D:
+	character_viewport = SubViewport.new()
+	character_viewport.name = "GLBCharacterPreview"
+	character_viewport.size = Vector2i(64, 64)
+	character_viewport.transparent_bg = true
+	character_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(character_viewport)
+
+	var world := Node3D.new()
+	world.name = "PreviewWorld"
+	character_viewport.add_child(world)
+
+	var environment_node := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0, 0, 0, 0)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.82, 0.84, 0.92, 1)
+	environment.ambient_light_energy = 1.0
+	environment_node.environment = environment
+	world.add_child(environment_node)
+
+	var camera := Camera3D.new()
+	camera.name = "PreviewCamera"
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	world.add_child(camera)
+	camera.current = true
+
+	var packed := load("res://Assest/Character/character.glb") as PackedScene
+	if packed == null:
+		push_error("HVM Emotions: không tải được character.glb cho preview.")
+		return null
+	character_root = packed.instantiate() as Node3D
+	if character_root == null:
+		push_error("HVM Emotions: root của character.glb phải là Node3D.")
+		return null
+	world.add_child(character_root)
+	character_animation = _find_animation_player(character_root)
+	if character_animation != null and character_animation.has_animation("Idle"):
+		character_animation.play("Idle")
+	_fit_character_camera(camera)
+	return character_viewport.get_texture()
+
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found := _find_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+
+func _fit_character_camera(camera: Camera3D) -> void:
+	var bounds := AABB()
+	var has_bounds := false
+	for node in character_root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		var local_box := mesh_instance.get_aabb()
+		for x in [local_box.position.x, local_box.end.x]:
+			for y in [local_box.position.y, local_box.end.y]:
+				for z in [local_box.position.z, local_box.end.z]:
+					var point := mesh_instance.global_transform * Vector3(x, y, z)
+					if not has_bounds:
+						bounds = AABB(point, Vector3.ZERO)
+						has_bounds = true
+					else:
+						bounds = bounds.expand(point)
+	if not has_bounds:
+		camera.position = Vector3(0, 1.0, 3.0)
+		camera.look_at(Vector3.ZERO, Vector3.UP)
+		return
+	var center := bounds.get_center()
+	var largest := maxf(bounds.size.y, maxf(bounds.size.x, bounds.size.z))
+	largest = maxf(largest, 0.5)
+	camera.size = largest * 1.2
+	camera.position = center + Vector3(0.0, largest * 0.18, largest * 3.0)
+	camera.look_at(center, Vector3.UP)
+
+
 func _layout() -> void:
 	if zoom == null: return
 	var z: float = zoom.value
