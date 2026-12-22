@@ -20,4 +20,4 @@ func _make_visible(value: bool) -> void:
 func _get_plugin_name() -> String:
 	return "HVM Emotions"
 func _get_plugin_icon() -> Texture2D:
-	return EditorInterface.get_base_control().get_theme_icon("AnimatedSprite2D", "EditorIcons")
+	return EditorInterface.get_base_control().get_theme_icon("Skeleton3D", "EditorIcons")
