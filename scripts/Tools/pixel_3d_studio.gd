@@ -165,6 +165,7 @@ func _load_character() -> void:
 	if not is_instance_valid(_model_root):
 		_status.text = "Scene chưa có node Character. Kiểm tra Pixel3DStudio.tscn."
 		return
+
 	_animation_player = _find_animation_player(_model_root)
 	if _animation_player:
 		var names := _animation_player.get_animation_list()
@@ -177,7 +178,9 @@ func _load_character() -> void:
 		_status.text = "Character đã sẵn sàng • %d animations" % names.size()
 	else:
 		_status.text = "Character đã load • Không tìm thấy AnimationPlayer"
-	_fit_camera_to_model()
+
+	# Frame the model in both cases; animated GLBs need this too.
+	call_deferred("_fit_camera_to_model")
 
 func _fit_camera_to_model() -> void:
 	if not is_instance_valid(_model_root) or not is_instance_valid(_camera_pivot) or not is_instance_valid(_camera):
