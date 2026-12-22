@@ -27,6 +27,7 @@ var _yaw := 0.0
 var _pitch := -8.0
 var _distance := 4.2
 var _light_energy := 1.2
+var _camera_size := 2.65
 
 func _ready() -> void:
 	_build_interface()
@@ -168,7 +169,7 @@ func _build_preview_world() -> void:
 	world.add_child(_camera_pivot)
 	_camera = Camera3D.new()
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_camera.size = 2.65
+	_camera.size = _camera_size
 	_camera.position = Vector3(0.0, 0.0, _distance)
 	_camera_pivot.add_child(_camera)
 	_camera.current = true
@@ -217,6 +218,41 @@ func _load_character() -> void:
 		_status.text = "Loaded character.glb • %d animations" % names.size()
 	else:
 		_status.text = "Đã load model • Không tìm thấy AnimationPlayer"
+	_fit_camera_to_model()
+
+func _fit_camera_to_model() -> void:
+	if not is_instance_valid(_model_root) or not is_instance_valid(_camera_pivot) or not is_instance_valid(_camera):
+		return
+	var bounds := AABB()
+	var has_bounds := false
+	for node in _model_root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		var local_box := mesh_instance.get_aabb()
+		for x in [local_box.position.x, local_box.end.x]:
+			for y in [local_box.position.y, local_box.end.y]:
+				for z in [local_box.position.z, local_box.end.z]:
+					var point := mesh_instance.global_transform * Vector3(x, y, z)
+					if not has_bounds:
+						bounds = AABB(point, Vector3.ZERO)
+						has_bounds = true
+					else:
+						bounds = bounds.expand(point)
+	if not has_bounds:
+		_status.text = "Đã load GLB nhưng không tìm thấy MeshInstance3D để hiển thị."
+		return
+	var center := bounds.get_center()
+	var extent := bounds.size
+	var largest := maxf(extent.x, maxf(extent.y, extent.z))
+	if largest <= 0.001:
+		largest = 1.0
+	_camera_pivot.position = center
+	_camera_size = maxf(extent.y, extent.x * 0.72) * 1.35
+	_camera_size = maxf(_camera_size, 0.25)
+	_camera.size = _camera_size
+	_distance = maxf(largest * 2.5, 2.0)
+	_camera.position = Vector3(0.0, 0.0, _distance)
 	_refresh_camera()
 
 func _find_animation_player(node: Node) -> AnimationPlayer:
@@ -308,6 +344,8 @@ func _reset_view() -> void:
 	_yaw = 0.0
 	_pitch = -8.0
 	_distance = 4.2
+	_camera_size = 2.65
+	_camera.size = _camera_size
 	_light_energy = 1.2
 	_spin_enabled = false
 	_yaw_slider.set_value_no_signal(_yaw)
