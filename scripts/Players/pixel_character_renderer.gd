@@ -1,0 +1,136 @@
+extends Sprite2D
+## Renders the rigged 3D player model into a low-resolution transparent viewport.
+## The existing AnimatedSprite2D remains the gameplay animation/state controller.
+
+const MODEL_ANIMATIONS := {
+	"idle": "Idle",
+	"run": "Run",
+	"hoe": "Hoe",
+	"water": "Water",
+	"sickle": "Sickle",
+	"swing": "Chop",
+}
+const DIRECTION_YAW := {
+	"down": 0.0,
+	"left": 90.0,
+	"up": 180.0,
+	"right": -90.0,
+}
+
+@export var animation_controller_path: NodePath = ^"../AnimatedSprite2D"
+@export var viewport_path: NodePath = ^"../PixelCharacterViewport"
+@export var model_path: NodePath = ^"../PixelCharacterViewport/PixelWorld/CharacterPivot/Character"
+@export var pivot_path: NodePath = ^"../PixelCharacterViewport/PixelWorld/CharacterPivot"
+@export var camera_path: NodePath = ^"../PixelCharacterViewport/PixelWorld/Camera3D"
+
+var _controller: AnimatedSprite2D
+var _viewport: SubViewport
+var _model: Node3D
+var _pivot: Node3D
+var _camera: Camera3D
+var _animation_player: AnimationPlayer
+var _active_animation := ""
+
+func _ready() -> void:
+	centered = true
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	scale = Vector2(0.5, 0.5)
+	offset = Vector2(0.0, -16.0)
+
+	_controller = get_node_or_null(animation_controller_path) as AnimatedSprite2D
+	_viewport = get_node_or_null(viewport_path) as SubViewport
+	_model = get_node_or_null(model_path) as Node3D
+	_pivot = get_node_or_null(pivot_path) as Node3D
+	_camera = get_node_or_null(camera_path) as Camera3D
+
+	if _viewport:
+		texture = _viewport.get_texture()
+	if _controller:
+		_controller.hide()
+	if not _model or not _pivot or not _camera:
+		push_error("PixelCharacterRenderer: thiếu model, pivot hoặc camera.")
+		hide()
+		return
+
+	_animation_player = _find_animation_player(_model)
+	if _animation_player == null:
+		push_warning("PixelCharacterRenderer: GLB không có AnimationPlayer.")
+	call_deferred("_fit_camera")
+
+func _process(_delta: float) -> void:
+	if not _controller or not _pivot:
+		return
+	_sync_direction()
+	_sync_animation()
+
+func _sync_direction() -> void:
+	var animation_name := String(_controller.animation)
+	var direction := "down"
+	for candidate in ["down", "left", "up", "right"]:
+		if animation_name.ends_with("_" + candidate):
+			direction = candidate
+			break
+	_pivot.rotation_degrees.y = float(DIRECTION_YAW[direction])
+
+func _sync_animation() -> void:
+	if not _animation_player:
+		return
+	var source := String(_controller.animation)
+	var target := "Idle"
+	if source.begins_with("run_"):
+		target = MODEL_ANIMATIONS["run"]
+	elif source.begins_with("use_hoe"):
+		target = MODEL_ANIMATIONS["hoe"]
+	elif source.begins_with("use_water"):
+		target = MODEL_ANIMATIONS["water"]
+	elif source.begins_with("use_sickle"):
+		target = MODEL_ANIMATIONS["sickle"]
+	elif source.begins_with("use_swing"):
+		target = MODEL_ANIMATIONS["swing"]
+	elif source.begins_with("idle_"):
+		target = MODEL_ANIMATIONS["idle"]
+	if target == _active_animation:
+		return
+	if _animation_player.has_animation(target):
+		_animation_player.play(target)
+		_active_animation = target
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found := _find_animation_player(child)
+		if found:
+			return found
+	return null
+
+func _fit_camera() -> void:
+	if not is_instance_valid(_model) or not is_instance_valid(_camera):
+		return
+	var bounds := AABB()
+	var has_bounds := false
+	for node in _model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		var box := mesh_instance.get_aabb()
+		for x in [box.position.x, box.end.x]:
+			for y in [box.position.y, box.end.y]:
+				for z in [box.position.z, box.end.z]:
+					var point := mesh_instance.global_transform * Vector3(x, y, z)
+					if not has_bounds:
+						bounds = AABB(point, Vector3.ZERO)
+						has_bounds = true
+					else:
+						bounds = bounds.expand(point)
+	if not has_bounds:
+		push_error("PixelCharacterRenderer: GLB không có MeshInstance3D.")
+		return
+	var center := bounds.get_center()
+	var extent := bounds.size
+	var largest := maxf(extent.y, maxf(extent.x, extent.z))
+	largest = maxf(largest, 0.5)
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = largest * 1.28
+	_camera.position = center + Vector3(0.0, largest * 0.28, largest * 2.8)
+	_camera.look_at(center, Vector3.UP)
