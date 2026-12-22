@@ -12,6 +12,15 @@
 [ext_resource type="Texture2D" uid="uid://bvrhy47wituns" path="res://Assest/Character/use_swing_animation.png" id="8_4xpq4"]
 [ext_resource type="Texture2D" uid="uid://cjbliipb88ckj" path="res://Assest/Character/use_water_animation.png" id="8_snuq5"]
 [ext_resource type="Script" uid="uid://do707ulpfn6bj" path="res://scripts/Players/layer_sync.gd" id="10_e6r0q"]
+[ext_resource type="Script" path="res://scripts/Players/pixel_character_renderer.gd" id="11_pixel_renderer"]
+[ext_resource type="PackedScene" path="res://Assest/Character/character.glb" id="12_character_model"]
+
+[sub_resource type="Environment" id="Environment_pixel_character"]
+background_mode = 1
+background_color = Color(0, 0, 0, 0)
+ambient_light_source = 2
+ambient_light_color = Color(0.8, 0.82, 0.9, 1)
+ambient_light_energy = 0.8
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e6r0q"]
 atlas = ExtResource("2_yxn5g")
@@ -859,6 +868,40 @@ texture_filter = 1
 position = Vector2(-1, -13)
 sprite_frames = SubResource("SpriteFrames_bl7xi")
 animation = &"new_animation"
+
+[node name="PixelCharacterViewport" type="SubViewport" parent="."]
+size = Vector2i(128, 128)
+transparent_bg = true
+msaa_3d = 0
+screen_space_aa = 0
+render_target_update_mode = 4
+
+[node name="PixelWorld" type="Node3D" parent="PixelCharacterViewport"]
+
+[node name="CharacterPivot" type="Node3D" parent="PixelCharacterViewport/PixelWorld"]
+
+[node name="Character" parent="PixelCharacterViewport/PixelWorld/CharacterPivot" instance=ExtResource("12_character_model")]
+
+[node name="Camera3D" type="Camera3D" parent="PixelCharacterViewport/PixelWorld"]
+current = true
+projection = 1
+size = 2.5
+position = Vector3(0, 0.7, 4.5)
+
+[node name="KeyLight" type="DirectionalLight3D" parent="PixelCharacterViewport/PixelWorld"]
+rotation = Vector3(-0.75, -0.5, 0)
+light_energy = 1.25
+
+[node name="FillLight" type="DirectionalLight3D" parent="PixelCharacterViewport/PixelWorld"]
+rotation = Vector3(-0.35, 2.5, 0)
+light_energy = 0.35
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="PixelCharacterViewport/PixelWorld"]
+environment = SubResource("Environment_pixel_character")
+
+[node name="PixelCharacterSprite" type="Sprite2D" parent="."]
+texture_filter = 1
+script = ExtResource("11_pixel_renderer")
 
 [node name="layer_giay" type="AnimatedSprite2D" parent="." unique_id=1393129360]
 script = ExtResource("10_e6r0q")
