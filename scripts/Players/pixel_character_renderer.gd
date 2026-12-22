@@ -1,5 +1,5 @@
 extends Sprite2D
-## Render the rigged 3D character into a 32x32 pixel viewport.
+## Render the rigged 3D character into a 64x64 pixel viewport.
 ## AnimatedSprite2D remains the authoritative gameplay/network animation controller.
 
 const MODEL_ANIMATIONS := {
@@ -60,6 +60,13 @@ func _ready() -> void:
 	_animation_player = _find_animation_player(_model)
 	if _animation_player == null:
 		push_warning("PixelCharacterRenderer: GLB không có AnimationPlayer.")
+	else:
+		# Imported GLB clips may default to non-looping. Force locomotion/idle
+		# clips to loop so Run does not freeze on its final frame.
+		for loop_name in ["Idle", "Run"]:
+			if _animation_player.has_animation(loop_name):
+				var clip := _animation_player.get_animation(loop_name)
+				clip.loop_mode = Animation.LOOP_LINEAR
 	call_deferred("_fit_camera")
 
 func _process(_delta: float) -> void:
