@@ -14,6 +14,13 @@ const SLOT_BONES := {
 
 # Backward-compatible alias for older player scripts still referencing LAYER_NODES.
 const LAYER_NODES := SLOT_BONES
+const SLOT_TYPES := {
+	"helmet": ItemData.EquipSlot.HELMET,
+	"armor": ItemData.EquipSlot.ARMOR,
+	"pants": ItemData.EquipSlot.PANTS,
+	"gloves": ItemData.EquipSlot.GLOVES,
+	"boots": ItemData.EquipSlot.BOOTS,
+}
 
 static func apply(character: Node, gear: Dictionary) -> void:
 	if not is_instance_valid(character):
