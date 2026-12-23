@@ -38,6 +38,26 @@ var _using_baked_sheets := false
 var _active_animation := ""
 var _last_direction := "down"
 
+const PIXEL_LIGHT_SHADER := """
+shader_type canvas_item;
+uniform vec2 sun_direction = vec2(-1.0, -0.5);
+uniform float shade_strength : hint_range(0.0, 0.5) = 0.22;
+void fragment() {
+	vec4 source = texture(TEXTURE, UV) * COLOR;
+	if (source.a <= 0.001) {
+		COLOR = source;
+		return;
+	}
+	vec2 p = (UV - vec2(0.5, 0.58)) * vec2(1.0, 1.35);
+	vec3 normal = normalize(vec3(p.x, -p.y, 0.9));
+	vec3 light_dir = normalize(vec3(-sun_direction.x, sun_direction.y, 0.75));
+	float diffuse = max(dot(normal, light_dir), 0.0);
+	float lighting = 1.0 - shade_strength + diffuse * shade_strength;
+	COLOR = vec4(source.rgb * lighting, source.a);
+}
+"""
+var _pixel_light_material: ShaderMaterial
+
 func _ready() -> void:
 	centered = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -62,6 +82,11 @@ func _ready() -> void:
 		texture = null
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_baked_sprite.visible = true
+		_pixel_light_material = ShaderMaterial.new()
+		var pixel_shader := Shader.new()
+		pixel_shader.code = PIXEL_LIGHT_SHADER
+		_pixel_light_material.shader = pixel_shader
+		_baked_sprite.material = _pixel_light_material
 		if _controller:
 			_controller.hide()
 		print("PixelCharacterRenderer: đang dùng sprite sheet 2D đã bake.")
@@ -78,10 +103,9 @@ func _ready() -> void:
 		call_deferred("_fit_camera")
 
 func _process(_delta: float) -> void:
-	var camera_2d := get_viewport().get_camera_2d()
-	if camera_2d:
-		var pixel_step := Vector2.ONE / camera_2d.zoom
-		global_position = (global_position / pixel_step).round() * pixel_step
+	if _using_baked_sheets and _pixel_light_material:
+		var sun: Vector2 = ShadowManager.sun_dir if is_instance_valid(ShadowManager) else Vector2(-1.0, -0.5)
+		_pixel_light_material.set_shader_parameter("sun_direction", sun)
 	if not _controller:
 		return
 	_sync_direction()
