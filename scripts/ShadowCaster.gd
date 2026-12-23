@@ -76,15 +76,22 @@ func _process(_delta):
 
 	# ===== TEXTURE =====
 	var renderer_scale := 1.0
+	var baked_visual: AnimatedSprite2D
 	if target is AnimatedSprite2D:
+		var renderer_node := target.get_parent().get_node_or_null("PixelCharacterSprite") as Sprite2D
+		if renderer_node != null:
+			baked_visual = renderer_node.get_node_or_null("Baked2DCharacter") as AnimatedSprite2D
+		var visual_target: AnimatedSprite2D = baked_visual if is_instance_valid(baked_visual) and baked_visual.visible else target
 		var tex: Texture2D
-		if target.sprite_frames != null and target.sprite_frames.has_animation(target.animation):
-			var frame_count: int = target.sprite_frames.get_frame_count(target.animation)
+		if visual_target.sprite_frames != null and visual_target.sprite_frames.has_animation(visual_target.animation):
+			var frame_count: int = visual_target.sprite_frames.get_frame_count(visual_target.animation)
 			if frame_count > 0:
-				tex = target.sprite_frames.get_frame_texture(target.animation, mini(target.frame, frame_count - 1))
+				tex = visual_target.sprite_frames.get_frame_texture(visual_target.animation, mini(visual_target.frame, frame_count - 1))
 		if tex != null:
 			texture = tex
-			flip_h = target.flip_h
+			flip_h = visual_target.flip_h
+			if visual_target == baked_visual:
+				renderer_scale = absf(baked_visual.scale.x)
 		else:
 			# The old 2D sprite is hidden when the GLB renderer is active.
 			# Keep its shadow alive by using the visible 128x128 render texture.
@@ -192,15 +199,17 @@ func get_base_position() -> Vector2:
 				# 3D pixel renderer is active; its old frame bounds are not the
 				# visible model's feet. Anchor to the player body origin.
 				var pixel_renderer: Sprite2D = target.get_parent().get_node_or_null("PixelCharacterSprite") as Sprite2D
-				if pixel_renderer is Sprite2D and pixel_renderer.visible and pixel_renderer.texture != null:
-					# Anchor to the lowest visible pixel of the rendered GLB texture,
-					# transformed through the renderer's real position and 0.5 scale.
-					var render_texture: Texture2D = pixel_renderer.texture
-					var render_feet_local := Vector2(
-						0.0,
-						render_texture.get_height() * 0.5 - _bottom_padding(render_texture)
-					)
-					return pixel_renderer.to_global(render_feet_local)
+				if pixel_renderer is Sprite2D and pixel_renderer.visible:
+					var baked_visual := pixel_renderer.get_node_or_null("Baked2DCharacter") as AnimatedSprite2D
+					if is_instance_valid(baked_visual) and baked_visual.visible:
+						var baked_texture := baked_visual.sprite_frames.get_frame_texture(baked_visual.animation, baked_visual.frame)
+						if baked_texture != null:
+							var baked_feet := Vector2(0.0, baked_texture.get_height() * 0.5 - _bottom_padding(baked_texture))
+							return baked_visual.to_global(baked_feet)
+					if pixel_renderer.texture != null:
+						var render_texture: Texture2D = pixel_renderer.texture
+						var render_feet_local := Vector2(0.0, render_texture.get_height() * 0.5 - _bottom_padding(render_texture))
+						return pixel_renderer.to_global(render_feet_local)
 				var local_feet := Vector2(0, texture.get_height() * 0.5 - _bottom_padding(texture))
 				return target.to_global(target.offset + local_feet)
 			if foot:
