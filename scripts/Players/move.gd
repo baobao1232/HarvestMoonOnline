@@ -494,7 +494,7 @@ func get_interact_target():
 # ===============================
 func apply_equipment():
 	var gear := {}
-	for key in preload("res://scripts/Players/equipment_visual.gd").LAYER_NODES:
+	for key in preload("res://scripts/Players/equipment_visual.gd").SLOT_BONES:
 		var id := EquipData.get_id(key)
 		if not id.is_empty():
 			gear[key] = id
