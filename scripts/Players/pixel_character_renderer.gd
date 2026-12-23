@@ -13,6 +13,7 @@ const FRAME_COUNTS := {
 }
 const DIRECTIONS := ["down", "left", "up", "right"]
 const ACTIONS := ["idle", "run", "hoe", "water", "sickle", "swing"]
+const SHEET_ACTION := {"swing": "chop"}
 const MODEL_ANIMATIONS := {
 	"hoe": "use_hoe",
 	"water": "use_water",
@@ -94,7 +95,8 @@ func _build_baked_sprite_frames() -> bool:
 	for action in ACTIONS:
 		for direction in DIRECTIONS:
 			var animation_name := action + "_" + direction
-			var path := SHEET_DIR.path_join(animation_name + ".png")
+			var sheet_action: String = SHEET_ACTION.get(action, action)
+			var path := SHEET_DIR.path_join(sheet_action + "_" + direction + ".png")
 			if not ResourceLoader.exists(path):
 				return false
 			var atlas := load(path) as Texture2D
