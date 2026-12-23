@@ -421,6 +421,12 @@ func _process(_delta):
 		_pet_companion()
 		return
 
+	if is_instance_valid(Net.animal_world):
+		var livestock := Net.animal_world.find_owned_livestock(global_position, last_dir)
+		if not livestock.is_empty():
+			Net.request_livestock_action(str(livestock.id), "collect" if bool(livestock.product_ready) else "care")
+			return
+
 	var peer := Net.nearby_trade_peer(global_position)
 	if peer != 0:
 		UIManager.open(preload("res://scn/UI/PlayerTrade.tscn"), null, "trade")
