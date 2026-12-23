@@ -91,7 +91,7 @@ func _process(_delta):
 			texture = tex
 			flip_h = visual_target.flip_h
 			if visual_target == baked_visual:
-				renderer_scale = absf(baked_visual.scale.x)
+				renderer_scale = absf(renderer_node.scale.x * baked_visual.scale.x)
 		else:
 			# The old 2D sprite is hidden when the GLB renderer is active.
 			# Keep its shadow alive by using the visible 128x128 render texture.
