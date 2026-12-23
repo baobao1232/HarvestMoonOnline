@@ -422,7 +422,7 @@ func _process(_delta):
 		return
 
 	if is_instance_valid(Net.animal_world):
-		var livestock := Net.animal_world.find_owned_livestock(global_position, last_dir)
+		var livestock: Dictionary = Net.animal_world.find_owned_livestock(global_position, last_dir)
 		if not livestock.is_empty():
 			Net.request_livestock_action(str(livestock.id), "collect" if bool(livestock.product_ready) else "care")
 			return
