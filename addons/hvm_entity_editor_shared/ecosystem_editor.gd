@@ -740,6 +740,7 @@ func _refresh_feed_items(saved: String) -> void:
 	feed_item_choice.clear()
 	feed_item_choice.add_item("-- Không chọn thức ăn --")
 	feed_item_choice.set_item_metadata(0, "")
+	feed_item_choice.select(0)
 	var ids := feed_item_choices.keys()
 	ids.sort()
 	for id in ids:
