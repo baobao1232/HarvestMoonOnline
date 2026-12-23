@@ -8,7 +8,7 @@ static func catalog() -> Dictionary:
 	return {}
 
 static func for_scene(scene: String, all: Dictionary) -> Dictionary:
-	var cfg := {"mature_days":14, "produce_days":14, "old_days":450, "lifespan_min":576, "lifespan_max":720, "hit_happiness_loss":10, "routine":false, "sleep_start":1200, "sleep_end":360, "sleep_anim":"", "feed_start":480, "feed_minutes":60, "feed_anim":"", "enabled":false, "kind":"wild", "seasons":[0,1,2,3], "weather":["SUNNY","RAIN","SNOW"], "all_day":true, "start":360, "end":1200}
+	var cfg := {"mature_days":14, "produce_days":14, "old_days":450, "lifespan_min":576, "lifespan_max":720, "hit_happiness_loss":10, "routine":false, "sleep_start":1200, "sleep_end":360, "sleep_anim":"", "feed_start":480, "feed_minutes":60, "feed_anim":"", "enabled":false, "kind":"wild", "seasons":[0,1,2,3], "weather":["SUNNY","RAIN","SNOW"], "all_day":true, "start":360, "end":1200, "behavior":{"walk":20.0,"radius":64.0,"rest_min":1.5,"rest_max":3.5}}
 	var saved: Variant = all.get(scene.to_lower(), {})
 	if saved is Dictionary: cfg.merge(saved,true)
 	return cfg

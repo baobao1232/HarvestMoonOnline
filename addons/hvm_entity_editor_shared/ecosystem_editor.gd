@@ -25,6 +25,10 @@ var breeding_chance: SpinBox
 var breeding_happiness: SpinBox
 var offspring_scene_field: LineEdit
 var incubation_days: SpinBox
+var behavior_walk: SpinBox
+var behavior_radius: SpinBox
+var behavior_rest_min: SpinBox
+var behavior_rest_max: SpinBox
 var growth_rows: VBoxContainer
 var growth_entries: Array[Dictionary] = []
 var natural_enabled: CheckBox
@@ -116,6 +120,33 @@ func _ready() -> void:
 	life_panel.add_child(role_note)
 	root_panel = VBoxContainer.new()
 	life_panel.add_child(root_panel)
+	var behavior_panel := VBoxContainer.new()
+	life_panel.add_child(behavior_panel)
+	_label(behavior_panel,"Species Behavior – chuyển động riêng theo từng giai đoạn")
+	_label(behavior_panel,"Tốc độ đi")
+	behavior_walk = SpinBox.new()
+	behavior_walk.min_value = 1
+	behavior_walk.max_value = 100
+	behavior_walk.step = 1
+	behavior_panel.add_child(behavior_walk)
+	_label(behavior_panel,"Bán kính đi lang thang")
+	behavior_radius = SpinBox.new()
+	behavior_radius.min_value = 24
+	behavior_radius.max_value = 512
+	behavior_radius.step = 4
+	behavior_panel.add_child(behavior_radius)
+	_label(behavior_panel,"Thời gian nghỉ tối thiểu (giây)")
+	behavior_rest_min = SpinBox.new()
+	behavior_rest_min.min_value = 0.1
+	behavior_rest_min.max_value = 30
+	behavior_rest_min.step = 0.1
+	behavior_panel.add_child(behavior_rest_min)
+	_label(behavior_panel,"Thời gian nghỉ tối đa (giây)")
+	behavior_rest_max = SpinBox.new()
+	behavior_rest_max.min_value = 0.1
+	behavior_rest_max.max_value = 60
+	behavior_rest_max.step = 0.1
+	behavior_panel.add_child(behavior_rest_max)
 	_label(root_panel,"Vòng đời – chỉ chỉnh ở vật nuôi gốc (ngày game)")
 	for field in [["mature_days","Tuổi trưởng thành"],["produce_days","Tuổi bắt đầu cung cấp sản phẩm"],["old_days","Tuổi bắt đầu già"],["lifespan_min","Tuổi thọ tối thiểu"],["lifespan_max","Tuổi thọ tối đa"],["hit_happiness_loss","Giảm vui vẻ khi bị đánh"]]:
 		_label(root_panel,str(field[1]))
@@ -315,6 +346,11 @@ func open_for(path: String) -> void:
 	offspring_scene_field.editable = stage_owners.is_empty()
 	incubation_days.value = int(cfg.get("incubation_days", 3))
 	incubation_days.editable = stage_owners.is_empty()
+	var behavior: Dictionary = cfg.get("behavior", {}) if cfg.get("behavior", {}) is Dictionary else {}
+	behavior_walk.value = float(behavior.get("walk", 20.0))
+	behavior_radius.value = float(behavior.get("radius", 64.0))
+	behavior_rest_min.value = float(behavior.get("rest_min", 1.5))
+	behavior_rest_max.value = maxf(behavior_rest_min.value, float(behavior.get("rest_max", 3.5)))
 	var products: Variant = cfg.get("products", [])
 	if products is Array:
 		for product in products:
@@ -529,6 +565,16 @@ func _save() -> void:
 			if livestock_cfg["species_key"].is_empty() or (breeding_enabled.button_pressed and not Eco.valid_animal_scene(str(livestock_cfg["offspring_scene"]))):
 				status.text = "Chăm sóc/Sinh sản: mã loài hoặc scene con non không hợp lệ."
 				return
+		var behavior := {
+			"walk":float(behavior_walk.value),
+			"radius":float(behavior_radius.value),
+			"rest_min":float(behavior_rest_min.value),
+			"rest_max":float(behavior_rest_max.value)
+		}
+		if behavior.rest_max < behavior.rest_min:
+			status.text = "Species Behavior: thời gian nghỉ tối đa phải lớn hơn tối thiểu."
+			return
+		livestock_cfg["behavior"] = behavior
 		var products: Array[Dictionary] = []
 		for entry in product_entries:
 			var product := _product_value(entry)
