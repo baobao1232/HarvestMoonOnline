@@ -37,7 +37,13 @@
 		"breeding_chance": 10,
 		"breeding_happiness": 70,
 		"offspring_scene": "res://scn/Animals/ga_con.tscn",
-		"incubation_days": 3
+		"incubation_days": 3,
+		"behavior": {
+			"walk": 16,
+			"radius": 48,
+			"rest_min": 2.5,
+			"rest_max": 5
+		}
 	},
 	"res://scn/animals/ga.tscn": {
 		"kind": "livestock",
@@ -58,6 +64,12 @@
 				"wait_max": 16,
 				"chance": 60
 			}
-		]
+		],
+		"behavior": {
+			"walk": 22,
+			"radius": 72,
+			"rest_min": 1.5,
+			"rest_max": 3
+		}
 	}
 }

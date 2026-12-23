@@ -393,7 +393,7 @@ func _tick_server(dt: float) -> void:
 					a.timer = float(a.get("timer", 0.0)) - dt
 					if float(a.timer) <= 0.0 and float(a.calm_left) <= 0.0 and not bool(a.get("returning", false)):
 						var walk_speed: float = clampf(float(d.get("walk", 20)), 0.0, 100.0)
-						var reach: float = _wander_radius(walk_speed)
+						var reach: float = clampf(float(d.get("radius", _wander_radius(walk_speed))), 24.0, 512.0) if owned else _wander_radius(walk_speed)
 						var target: Vector2 = _wander_pick(a, nav, reach, walk_speed, owned or bool(cfg.avoid_obstacles))
 						if target.is_finite():
 							a.wander_goal = target
@@ -409,7 +409,7 @@ func _tick_server(dt: float) -> void:
 						_wander_rest(a, 2.0, 5.0)
 					else:
 						speed = clampf(float(d.get("walk", 20)), 0, 100)
-			var radius: float = clampf(float(cfg.chase_range), 1, 512) if angry or bool(a.get("returning", false)) else (_wander_radius(float(d.get("walk", 20))) if str(a.state) == "wander" else clampf(float(d.get("radius", 48)), 1, 512))
+			var radius: float = clampf(float(cfg.chase_range), 1, 512) if angry or bool(a.get("returning", false)) else (clampf(float(d.get("radius", _wander_radius(float(d.get("walk", 20))))), 24.0, 512.0) if owned else _wander_radius(float(d.get("walk", 20))))
 			var direction: Vector2 = a.dir
 			var origin: Vector2 = a.origin
 			var goal: Vector2 = pos + direction * radius
@@ -1220,6 +1220,12 @@ func _sync_livestock(states: Dictionary, animals: Array) -> void:
 			var origin := Vector2(151 + 24 * (slot % 8), 178 + 24 * floori(float(slot) / 8.0))
 			states[id] = {"d":{"scene":scene_path,"owned_livestock":true,"temperament":"calm"},"farm_slot":slot,"origin":origin,"pos":origin,"dir":Vector2.DOWN,"timer":0.0,"state":"idle","face":"down"}
 		var animal: Dictionary = states[id]
+		var species_cfg := Ecosystem.for_scene(scene_path, ecosystem_catalog)
+		var behavior: Dictionary = species_cfg.get("behavior", {}) if species_cfg.get("behavior", {}) is Dictionary else {}
+		animal.d.walk = clampf(float(behavior.get("walk", 20.0)), 1.0, 100.0)
+		animal.d.radius = clampf(float(behavior.get("radius", 64.0)), 24.0, 512.0)
+		animal.d.rest_min = clampf(float(behavior.get("rest_min", 1.5)), 0.1, 30.0)
+		animal.d.rest_max = clampf(float(behavior.get("rest_max", 3.5)), animal.d.rest_min, 60.0)
 		if str(animal.d.scene) != scene_path:
 			animal.d.scene = scene_path
 			animal.erase("natural_age")
@@ -1294,7 +1300,10 @@ func _wander_rest(a: Dictionary, low: float, high: float) -> void:
 			a.walks_since_action = int(a.get("walks_since_action", 0)) + 1
 	_wander_reset(a)
 	a.state = "idle"
-	a.timer = randf_range(low, high)
+	var d: Dictionary = a.get("d", {})
+	var rest_low: float = maxf(0.1, float(d.get("rest_min", low)))
+	var rest_high: float = maxf(rest_low, float(d.get("rest_max", high)))
+	a.timer = randf_range(rest_low, rest_high)
 
 func _wander_pick(a: Dictionary, nav, radius: float, speed: float, use_nav: bool) -> Vector2:
 	if speed <= 0.0 or (use_nav and (nav == null or not nav.ready)): return Vector2.INF
