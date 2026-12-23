@@ -6,7 +6,6 @@
 script = ExtResource("1_wwcm7")
 id = "Non_Black_01"
 name = "Nón Màu Đen"
-icon = ExtResource("1_dgdct")
 description = "Nón được nhuộm màu đen"
 max_stack = 1
 price = 1
