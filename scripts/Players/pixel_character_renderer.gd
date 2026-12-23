@@ -94,7 +94,7 @@ func _build_baked_sprite_frames() -> bool:
 	var frames := SpriteFrames.new()
 	for action in ACTIONS:
 		for direction in DIRECTIONS:
-			var animation_name := action + "_" + direction
+			var animation_name: String = str(action) + "_" + str(direction)
 			var sheet_action: String = SHEET_ACTION.get(action, action)
 			var path := SHEET_DIR.path_join(sheet_action + "_" + direction + ".png")
 			if not ResourceLoader.exists(path):
