@@ -1,21 +1,23 @@
 extends Sprite2D
-## Render the rigged 3D character into a 64x64 pixel viewport.
+## Displays baked 2D pixel sheets when present; keeps the existing GLB viewport as a safe fallback.
 ## AnimatedSprite2D remains the authoritative gameplay/network animation controller.
 
-const MODEL_ANIMATIONS := {
-	"idle": "Idle",
-	"run": "Run",
-	"hoe": "Hoe",
-	"water": "Water",
-	"sickle": "Sickle",
-	"swing": "Chop",
+const SHEET_DIR := "res://generated/character_pixel"
+const FRAME_COUNTS := {
+	"idle": 4,
+	"run": 6,
+	"hoe": 4,
+	"water": 4,
+	"sickle": 4,
+	"swing": 4,
 }
-# The GLB faces the opposite X direction from the old 2D sprite convention.
-const DIRECTION_YAW := {
-	"down": 0.0,
-	"left": -90.0,
-	"up": 180.0,
-	"right": 90.0,
+const DIRECTIONS := ["down", "left", "up", "right"]
+const ACTIONS := ["idle", "run", "hoe", "water", "sickle", "swing"]
+const MODEL_ANIMATIONS := {
+	"hoe": "use_hoe",
+	"water": "use_water",
+	"sickle": "use_sickle",
+	"swing": "use_swing",
 }
 
 @export var animation_controller_path: NodePath = ^"../AnimatedSprite2D"
@@ -30,6 +32,8 @@ var _model: Node3D
 var _pivot: Node3D
 var _camera: Camera3D
 var _animation_player: AnimationPlayer
+var _baked_sprite: AnimatedSprite2D
+var _using_baked_sheets := false
 var _active_animation := ""
 var _last_direction := "down"
 
@@ -37,7 +41,6 @@ func _ready() -> void:
 	centered = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	scale = Vector2(0.5, 0.5)
-	# Match the old AnimatedSprite2D anchor (-1, -13). The positive offset keeps the feet aligned with the old 2D character anchor.
 	position = Vector2(-1.0, -13.0)
 	offset = Vector2.ZERO
 
@@ -48,78 +51,134 @@ func _ready() -> void:
 	_camera = get_node_or_null(camera_path) as Camera3D
 
 	if not _model or not _pivot or not _camera or not _viewport:
-		push_error("PixelCharacterRenderer: thiếu viewport, model, pivot hoặc camera; giữ sprite 2D cũ.")
+		push_error("PixelCharacterRenderer: thiếu viewport, model, pivot hoặc camera.")
 		hide()
 		return
 
-	texture = _viewport.get_texture()
-	_apply_pixel_material_filter(_model)
-	if _controller:
-		_controller.hide()
-
 	_animation_player = _find_animation_player(_model)
-	if _animation_player == null:
-		push_warning("PixelCharacterRenderer: GLB không có AnimationPlayer.")
+	_using_baked_sheets = _build_baked_sprite_frames()
+	if _using_baked_sheets:
+		texture = null
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_baked_sprite.visible = true
+		if _controller:
+			_controller.hide()
+		print("PixelCharacterRenderer: đang dùng sprite sheet 2D đã bake.")
 	else:
-		# Imported GLB clips may default to non-looping. Force locomotion/idle
-		# clips to loop so Run does not freeze on its final frame.
-		for loop_name in ["Idle", "Run"]:
-			if _animation_player.has_animation(loop_name):
-				var clip := _animation_player.get_animation(loop_name)
-				clip.loop_mode = Animation.LOOP_LINEAR
-	call_deferred("_fit_camera")
+		texture = _viewport.get_texture()
+		_apply_pixel_material_filter(_model)
+		if _controller:
+			_controller.hide()
+		if _animation_player:
+			for loop_name in ["Idle", "Run"]:
+				if _animation_player.has_animation(loop_name):
+					_animation_player.get_animation(loop_name).loop_mode = Animation.LOOP_LINEAR
+		push_warning("Chưa có đủ sprite sheet đã bake; tạm dùng GLB viewport. Chạy CharacterSpriteBaker để tạo chúng.")
+		call_deferred("_fit_camera")
 
 func _process(_delta: float) -> void:
-	# Snap only the visual child to whole screen pixels. CharacterBody2D keeps
-	# its fractional/network movement, while the rendered pixel-art texture
-	# no longer crawls between pixels during movement.
 	var camera_2d := get_viewport().get_camera_2d()
 	if camera_2d:
 		var pixel_step := Vector2.ONE / camera_2d.zoom
 		global_position = (global_position / pixel_step).round() * pixel_step
-	if not _controller or not _pivot:
+	if not _controller:
 		return
 	_sync_direction()
-	_sync_animation()
+	if _using_baked_sheets:
+		_sync_baked_animation()
+	else:
+		_sync_model_animation()
+
+func _build_baked_sprite_frames() -> bool:
+	var frames := SpriteFrames.new()
+	for action in ACTIONS:
+		for direction in DIRECTIONS:
+			var animation_name := action + "_" + direction
+			var path := SHEET_DIR.path_join(animation_name + ".png")
+			if not ResourceLoader.exists(path):
+				return false
+			var atlas := load(path) as Texture2D
+			if atlas == null:
+				return false
+			frames.add_animation(animation_name)
+			frames.set_animation_speed(animation_name, 8.0 if action == "idle" else (10.0 if action == "run" else 12.0))
+			frames.set_animation_loop(animation_name, action == "idle" or action == "run")
+			var count: int = FRAME_COUNTS[action]
+			for frame_index in range(count):
+				var region := AtlasTexture.new()
+				region.atlas = atlas
+				region.region = Rect2(frame_index * 64, 0, 64, 64)
+				frames.add_frame(animation_name, region)
+	if _baked_sprite == null:
+		_baked_sprite = AnimatedSprite2D.new()
+		_baked_sprite.name = "Baked2DCharacter"
+		_baked_sprite.position = Vector2.ZERO
+		_baked_sprite.centered = true
+		_baked_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(_baked_sprite)
+	_baked_sprite.sprite_frames = frames
+	return true
 
 func _sync_direction() -> void:
-	var animation_name := String(_controller.animation)
-	for candidate in ["down", "left", "up", "right"]:
-		if animation_name.ends_with("_" + candidate):
+	var source := String(_controller.animation)
+	for candidate in DIRECTIONS:
+		if source.ends_with("_" + candidate):
 			_last_direction = candidate
 			break
-	_pivot.rotation_degrees.y = float(DIRECTION_YAW[_last_direction])
+	if not _using_baked_sheets and _pivot:
+		var yaw := {"down": 0.0, "left": -90.0, "up": 180.0, "right": 90.0}
+		_pivot.rotation_degrees.y = float(yaw[_last_direction])
 
-func _sync_animation() -> void:
+func _resolve_action() -> String:
+	var source := String(_controller.animation)
+	if source.begins_with("run_"):
+		return "run"
+	if source.begins_with("use_hoe"):
+		return "hoe"
+	if source.begins_with("use_water"):
+		return "water"
+	if source.begins_with("use_sickle"):
+		return "sickle"
+	if source.begins_with("use_swing"):
+		return "swing"
+	if source.begins_with("use_"):
+		return "swing"
+	return "idle"
+
+func _sync_baked_animation() -> void:
+	var action := _resolve_action()
+	var target := action + "_" + _last_direction
+	if target != _active_animation:
+		_baked_sprite.play(target)
+		_active_animation = target
+	var source_count := maxi(1, _controller.sprite_frames.get_frame_count(_controller.animation))
+	var target_count: int = FRAME_COUNTS[action]
+	var source_frame := _controller.frame
+	var mapped_frame := mini(target_count - 1, int(floor(float(source_frame) / float(source_count) * target_count)))
+	_baked_sprite.set_frame_and_progress(mapped_frame, _controller.frame_progress)
+
+func _sync_model_animation() -> void:
 	if not _animation_player:
 		return
-	var source := String(_controller.animation)
+	var action := _resolve_action()
 	var target := "Idle"
-	if source.begins_with("run_"):
-		target = MODEL_ANIMATIONS["run"]
-	elif source.begins_with("use_hoe"):
-		target = MODEL_ANIMATIONS["hoe"]
-	elif source.begins_with("use_water"):
-		target = MODEL_ANIMATIONS["water"]
-	elif source.begins_with("use_sickle"):
-		target = MODEL_ANIMATIONS["sickle"]
-	elif source.begins_with("use_swing"):
-		target = MODEL_ANIMATIONS["swing"]
-	elif source.begins_with("use_"):
-		# Unknown legacy tool animations still face the correct direction.
-		target = MODEL_ANIMATIONS["swing"]
-	elif source.begins_with("idle_") or source == "showitem" or source == "raihat":
-		target = MODEL_ANIMATIONS["idle"]
+	if action == "run":
+		target = "Run"
+	elif action == "hoe":
+		target = "Hoe"
+	elif action == "water":
+		target = "Water"
+	elif action == "sickle":
+		target = "Sickle"
+	elif action == "swing":
+		target = "Chop"
 	if target == _active_animation:
 		return
 	if _animation_player.has_animation(target):
 		_animation_player.play(target)
 		_active_animation = target
 
-
 func _apply_pixel_material_filter(root: Node) -> void:
-	# Imported GLB materials default to linear filtering, which softens
-	# texels when the 3D scene is rendered into the pixel viewport.
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.mesh == null:
@@ -155,7 +214,7 @@ func _fit_camera() -> void:
 		for x in [box.position.x, box.end.x]:
 			for y in [box.position.y, box.end.y]:
 				for z in [box.position.z, box.end.z]:
-					var point := mesh_instance.global_transform * Vector3(x, y, z)
+					var point: Vector3 = mesh_instance.global_transform * Vector3(x, y, z)
 					if not has_bounds:
 						bounds = AABB(point, Vector3.ZERO)
 						has_bounds = true
@@ -165,8 +224,7 @@ func _fit_camera() -> void:
 		push_error("PixelCharacterRenderer: GLB không có MeshInstance3D.")
 		return
 	var center := bounds.get_center()
-	var extent := bounds.size
-	var largest := maxf(extent.y, maxf(extent.x, extent.z))
+	var largest := maxf(bounds.size.y, maxf(bounds.size.x, bounds.size.z))
 	largest = maxf(largest, 0.5)
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.size = largest * 2.35
