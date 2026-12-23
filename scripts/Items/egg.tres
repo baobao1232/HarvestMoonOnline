@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/ItemData.gd" id="1"]
+[ext_resource type="Texture2D" path="res://Assest/Items/egg.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "egg"
+name = "Trứng"
+icon = ExtResource("2")
+description = "Trứng gà thu hoạch từ vật nuôi."
+max_stack = 99
+price = 50
+energy_restore = 4
+tags = Array[int]([0, 1])

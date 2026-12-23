@@ -18,6 +18,13 @@ var root_panel: VBoxContainer
 var role_note: Label
 var stage_owners: Array[String] = []
 var life_fields: Dictionary = {}
+var feed_item_choice: OptionButton
+var species_key_field: LineEdit
+var breeding_enabled: CheckBox
+var breeding_chance: SpinBox
+var breeding_happiness: SpinBox
+var offspring_scene_field: LineEdit
+var incubation_days: SpinBox
 var growth_rows: VBoxContainer
 var growth_entries: Array[Dictionary] = []
 var natural_enabled: CheckBox
@@ -42,6 +49,7 @@ var preview_running := false
 var product_rows: VBoxContainer
 var product_entries: Array[Dictionary] = []
 var item_choices: Dictionary = {}
+var feed_item_choices: Dictionary = {}
 var action_list: OptionButton
 var action_entries: Array[Dictionary] = []
 var action_index := -1
@@ -117,7 +125,34 @@ func _ready() -> void:
 		value.step = 1
 		root_panel.add_child(value)
 		life_fields[str(field[0])] = value
-	_label(root_panel,"Các mốc tuổi áp dụng cho cá thể mới. Database 07.1 lưu chủ, ngày sinh, tuổi thọ cố định; chưa nối mua bán hoặc chăm sóc.")
+	_label(root_panel,"Chăm sóc & sinh sản")
+	_label(root_panel,"Thức ăn dùng khi người chơi nhấn E lúc vật nuôi đói")
+	feed_item_choice = OptionButton.new()
+	root_panel.add_child(feed_item_choice)
+	_label(root_panel,"Mã loài (các cá thể cùng mã mới có thể sinh sản)")
+	species_key_field = LineEdit.new()
+	root_panel.add_child(species_key_field)
+	breeding_enabled = _check(root_panel,"Cho phép sinh sản tự nhiên")
+	_label(root_panel,"Tỷ lệ sinh sản mỗi ngày (%)")
+	breeding_chance = SpinBox.new()
+	breeding_chance.min_value = 0
+	breeding_chance.max_value = 100
+	root_panel.add_child(breeding_chance)
+	_label(root_panel,"Độ vui vẻ tối thiểu để sinh sản")
+	breeding_happiness = SpinBox.new()
+	breeding_happiness.min_value = 0
+	breeding_happiness.max_value = 100
+	root_panel.add_child(breeding_happiness)
+	_label(root_panel,"Scene con non được sinh ra")
+	offspring_scene_field = LineEdit.new()
+	offspring_scene_field.placeholder_text = "res://scn/Animals/..."
+	root_panel.add_child(offspring_scene_field)
+	_label(root_panel,"Thời gian mang thai / ấp trứng (ngày game)")
+	incubation_days = SpinBox.new()
+	incubation_days.min_value = 1
+	incubation_days.max_value = 100
+	root_panel.add_child(incubation_days)
+	_label(root_panel,"Các mốc tuổi áp dụng cho cá thể mới.")
 	_label(root_panel,"Growth Stages – ngoại hình theo tuổi (ngày game)")
 	_label(root_panel,"Mốc 0 dùng scene gốc nếu không thêm dòng. Chọn scene Animal cho từng mốc, không trùng tuổi.")
 	growth_rows = VBoxContainer.new()
@@ -126,8 +161,8 @@ func _ready() -> void:
 	add_stage.text = "+ Thêm giai đoạn"
 	root_panel.add_child(add_stage)
 	add_stage.pressed.connect(func(): _add_growth(0, scene))
-	_label(life_panel,"Feeding – chỉ vật nuôi: thức ăn thật sẽ lấy từ máng trong chuồng (chưa triển khai). Hành vi ngẫu nhiên không tăng độ no.")
-	_label(life_panel,"Animal Products – cấu hình (chưa sản xuất trong game)")
+	_label(life_panel,"Cho ăn: nhấn E gần vật nuôi đang đói; thức ăn sẽ bị trừ từ túi đồ. Vuốt ve khi vật nuôi không đói.")
+	_label(life_panel,"Animal Products – sản phẩm tự tạo được tích trữ; nhấn E để thu. Hiện runtime hỗ trợ Natural và Byproduct.")
 	product_rows = VBoxContainer.new()
 	life_panel.add_child(product_rows)
 	var add_product := Button.new()
@@ -264,7 +299,22 @@ func open_for(path: String) -> void:
 	for entry in product_entries: entry.row.queue_free()
 	product_entries.clear()
 	item_choices.clear()
+	feed_item_choices.clear()
 	_scan_items("res://scripts/Items")
+	_refresh_feed_items(str(cfg.get("feed_item", "")))
+	feed_item_choice.disabled = not stage_owners.is_empty()
+	species_key_field.text = str(cfg.get("species_key", path.get_file().get_basename().to_lower()))
+	species_key_field.editable = stage_owners.is_empty()
+	breeding_enabled.button_pressed = bool(cfg.get("breeding_enabled", false))
+	breeding_enabled.disabled = not stage_owners.is_empty()
+	breeding_chance.value = int(cfg.get("breeding_chance", 10))
+	breeding_chance.editable = stage_owners.is_empty()
+	breeding_happiness.value = int(cfg.get("breeding_happiness", 70))
+	breeding_happiness.editable = stage_owners.is_empty()
+	offspring_scene_field.text = str(cfg.get("offspring_scene", ""))
+	offspring_scene_field.editable = stage_owners.is_empty()
+	incubation_days.value = int(cfg.get("incubation_days", 3))
+	incubation_days.editable = stage_owners.is_empty()
 	var products: Variant = cfg.get("products", [])
 	if products is Array:
 		for product in products:
@@ -469,6 +519,16 @@ func _save() -> void:
 			stages.sort_custom(func(a: Dictionary,b: Dictionary): return int(a.day) < int(b.day))
 			livestock_cfg["growth_stages"] = stages
 			product_age_limit = int(livestock_cfg.lifespan_min)
+			livestock_cfg["feed_item"] = str(feed_item_choice.get_selected_metadata())
+			livestock_cfg["species_key"] = str(species_key_field.text).strip_edges().to_lower()
+			livestock_cfg["breeding_enabled"] = breeding_enabled.button_pressed
+			livestock_cfg["breeding_chance"] = int(breeding_chance.value)
+			livestock_cfg["breeding_happiness"] = int(breeding_happiness.value)
+			livestock_cfg["offspring_scene"] = str(offspring_scene_field.text).strip_edges()
+			livestock_cfg["incubation_days"] = int(incubation_days.value)
+			if livestock_cfg["species_key"].is_empty() or (breeding_enabled.button_pressed and not Eco.valid_animal_scene(str(livestock_cfg["offspring_scene"]))):
+				status.text = "Chăm sóc/Sinh sản: mã loài hoặc scene con non không hợp lệ."
+				return
 		var products: Array[Dictionary] = []
 		for entry in product_entries:
 			var product := _product_value(entry)
@@ -676,6 +736,19 @@ func _process(delta: float) -> void:
 	preview_age += delta
 	if preview_age >= Eco.sequence_duration(frames, anim, preview_order): preview_running = false
 
+func _refresh_feed_items(saved: String) -> void:
+	feed_item_choice.clear()
+	feed_item_choice.add_item("-- Không chọn thức ăn --")
+	feed_item_choice.set_item_metadata(0, "")
+	feed_item_choice.select(0)
+	var ids := feed_item_choices.keys()
+	ids.sort()
+	for id in ids:
+		feed_item_choice.add_item("%s [%s]" % [str(feed_item_choices[id]), str(id)])
+		feed_item_choice.set_item_metadata(feed_item_choice.item_count - 1, str(id))
+		if str(id) == saved:
+			feed_item_choice.select(feed_item_choice.item_count - 1)
+
 func _scan_items(path: String) -> void:
 	var dir := DirAccess.open(path)
 	if dir == null: return
@@ -683,7 +756,9 @@ func _scan_items(path: String) -> void:
 	for file in dir.get_files():
 		if not file.ends_with(".tres"): continue
 		var item := ResourceLoader.load(path.path_join(file)) as ItemData
-		if item != null and not item.id.is_empty(): item_choices[item.id] = item.name
+		if item != null and not item.id.is_empty():
+			item_choices[item.id] = item.name
+			if item.is_food(): feed_item_choices[item.id] = item.name
 
 func _item_choice(parent: Node, title: String, saved: String) -> OptionButton:
 	_label(parent,title)

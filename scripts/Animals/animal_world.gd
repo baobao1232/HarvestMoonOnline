@@ -508,6 +508,12 @@ func _tick_server(dt: float) -> void:
 				snapshot[id]["w"] = int(data.get("cold", 0))
 				snapshot[id]["x"] = bool(data.get("sick", false))
 				snapshot[id]["y"] = int(data.get("happiness", 50))
+				snapshot[id]["hunger"] = int(data.get("hunger", 0))
+				snapshot[id]["friendship"] = int(data.get("friendship", 0))
+				snapshot[id]["sex"] = str(data.get("sex", ""))
+				snapshot[id]["feed_item"] = str(data.get("feed_item", ""))
+				snapshot[id]["product_stock"] = data.get("product_stock", {})
+				snapshot[id]["pregnant_until"] = data.get("pregnant_until", null)
 		snapshot_sequence += 1
 		var packets: Array[Dictionary] = _snapshot_packets(snapshot, snapshot_sequence)
 		for peer in members:
@@ -645,6 +651,9 @@ func _decode_snapshot_entry(raw: Dictionary) -> Dictionary:
 		var key := String.chr(97 + i)
 		if raw.has(key):
 			result[keys[i]] = raw[key]
+	for key in ["hunger", "friendship", "sex", "feed_item", "product_stock", "pregnant_until"]:
+		if raw.has(key):
+			result[key] = raw[key]
 	return result
 
 func _blocked_step(start: Vector2, finish: Vector2, center: Vector2, clearance: float) -> bool:
@@ -943,6 +952,8 @@ func receive(path: String, snapshot: Dictionary) -> void:
 			visuals[id] = {"node": instance, "target": s.pos, "scene": scene}
 		var entry: Dictionary = visuals[id]
 		entry.target = s.pos
+		if str(id).begins_with("owned:"):
+			entry.livestock_data = s
 		var node: Node2D = entry.node
 		if not is_instance_valid(node):
 			visuals.erase(id)
@@ -953,6 +964,14 @@ func receive(path: String, snapshot: Dictionary) -> void:
 				name_label.text = "%s · %d ngày" % [str(s.get("animal_name", "")), int(s.get("age_days", 0))]
 				if bool(s.get("sick", false)): name_label.text += " · Bệnh"
 				elif int(s.get("cold", 0)) >= 40: name_label.text += " · Lạnh"
+				if int(s.get("hunger", 0)) >= 40: name_label.text += " · Đói"
+				var stock: Variant = s.get("product_stock", {})
+				if stock is Dictionary:
+					for product in stock.values():
+						if product is Dictionary and int(product.get("amount", 0)) > 0:
+							name_label.text += " · Có sản phẩm"
+							break
+				if s.get("pregnant_until", null) != null: name_label.text += " · Mang thai"
 		_update_debug(node, s)
 		var emotion_seq := int(s.get("emotion_seq", 0))
 		if emotion_seq > 0 and emotion_seq != int(entry.get("emotion_seq", 0)):
@@ -1044,6 +1063,37 @@ func _update_player_hurt_debug() -> void:
 		player.add_child(line)
 		_set_debug_rect(line,PLAYER_HURTBOX)
 	line.show()
+
+func find_owned_livestock(player_pos: Vector2, face: String) -> Dictionary:
+	var facing := Vector2.DOWN
+	match face:
+		"up": facing = Vector2.UP
+		"left": facing = Vector2.LEFT
+		"right": facing = Vector2.RIGHT
+	var best := {}
+	var best_distance := 36.0
+	for id in visuals:
+		if not str(id).begins_with("owned:"):
+			continue
+		var entry: Dictionary = visuals[id]
+		var node: Node2D = entry.get("node") as Node2D
+		if not is_instance_valid(node):
+			continue
+		var delta: Vector2 = Vector2(entry.get("target", node.global_position)) - player_pos
+		var distance := delta.length()
+		if distance > best_distance or distance < 0.001 or facing.dot(delta / distance) < 0.2:
+			continue
+		best_distance = distance
+		var data: Dictionary = entry.get("livestock_data", {})
+		var stock: Variant = data.get("product_stock", {})
+		var ready := false
+		if stock is Dictionary:
+			for product in stock.values():
+				if product is Dictionary and int(product.get("amount", 0)) > 0:
+					ready = true
+					break
+		best = {"id":str(id).trim_prefix("owned:"), "product_ready":ready, "hunger":int(data.get("hunger", 0))}
+	return best
 
 func toggle_debug() -> bool:
 	debug_enabled = not debug_enabled
@@ -1186,6 +1236,12 @@ func _sync_livestock(states: Dictionary, animals: Array) -> void:
 		animal.d.cold = int(row.get("cold", 0))
 		animal.d.sick = bool(row.get("sick", false))
 		animal.d.happiness = int(row.get("happiness", 50))
+		animal.d.hunger = int(row.get("hunger", 0))
+		animal.d.friendship = int(row.get("friendship", 0))
+		animal.d.sex = str(row.get("sex", ""))
+		animal.d.feed_item = str(row.get("feed_item", ""))
+		animal.d.product_stock = row.get("product_stock", {})
+		animal.d.pregnant_until = row.get("pregnant_until", null)
 	for id in states.keys():
 		if str(id).begins_with("owned:") and not wanted.has(id): states.erase(id)
 

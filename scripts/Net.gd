@@ -1112,6 +1112,14 @@ func srv_livestock_buy(order: Dictionary) -> void:
 	var rules: Dictionary = {"kind":"livestock"}
 	for field in ["mature_days","produce_days","old_days","lifespan_min","lifespan_max","hit_happiness_loss"]:
 		rules[field] = int(cfg.get(field,-1))
+	rules["species_key"] = str(cfg.get("species_key", ""))
+	rules["feed_item"] = str(cfg.get("feed_item", ""))
+	rules["products"] = cfg.get("products", [])
+	rules["breeding_enabled"] = bool(cfg.get("breeding_enabled", false))
+	rules["breeding_chance"] = int(cfg.get("breeding_chance", 0))
+	rules["breeding_happiness"] = int(cfg.get("breeding_happiness", 60))
+	rules["offspring_scene"] = str(cfg.get("offspring_scene", ""))
+	rules["incubation_days"] = int(cfg.get("incubation_days", 3))
 	var body: String = JSON.stringify({"cid":cid,"generation":generation,"at":int(Time.get_unix_time_from_system()),"key":key,"scene":scene,"name":animal_name,"price":price,"rules":rules})
 	var signature: String = Crypto.new().hmac_digest(HashingContext.HASH_SHA256,_auth_secret,("hvm-livestock-buy:"+body).to_utf8_buffer()).hex_encode()
 	_livestock_buy_busy[cid] = true
@@ -1129,3 +1137,74 @@ func cl_livestock_buy(key: String, result: Dictionary) -> void:
 	if bool(result.get("ok",false)) or not bool(result.get("retry",true)):
 		livestock_order.clear()
 	livestock_buy_result.emit(key,result)
+
+
+# Livestock care and product collection are authorized by the room server.
+signal livestock_action_result(key, result)
+var livestock_action_order: Dictionary = {}
+var _livestock_action_busy: Dictionary = {}
+
+func request_livestock_action(animal_id: String, action: String) -> void:
+	if not online or animal_id.is_empty() or action not in ["care", "collect"]:
+		return
+	if not livestock_action_order.is_empty():
+		return
+	var key := Crypto.new().generate_random_bytes(16).hex_encode()
+	livestock_action_order = {"key":key}
+	srv_livestock_action.rpc_id(1, key, animal_id, action)
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_livestock_action(key: String, animal_id: String, action: String) -> void:
+	if not is_server:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var player: Dictionary = players.get(peer, {})
+	if player.is_empty() or key.length() != 32 or action not in ["care", "collect"]:
+		return
+	var cid: String = str(player.get("character_id", ""))
+	var generation: int = int(player.get("generation", 0))
+	if cid.is_empty() or generation < 1 or int(player.get("combat_hp", 1)) <= 0:
+		cl_livestock_action.rpc_id(peer, key, {"ok":false,"msg":"Nhân vật không thể tương tác lúc này."})
+		return
+	var room := ""
+	for room_key in _rooms:
+		var members: Dictionary = _rooms[room_key]
+		if members.has(peer):
+			room = str(room_key)
+			break
+	if room.is_empty() or not same_map(str(player.get("map", "")), PRIVATE_FARM) or not animal_world.rooms.has(room):
+		cl_livestock_action.rpc_id(peer, key, {"ok":false,"msg":"Chỉ có thể chăm sóc vật nuôi tại nông trại."})
+		return
+	var id := "owned:" + animal_id
+	var states: Dictionary = animal_world.rooms[room]
+	if not states.has(id):
+		cl_livestock_action.rpc_id(peer, key, {"ok":false,"msg":"Không tìm thấy vật nuôi."})
+		return
+	var animal: Dictionary = states[id]
+	if not bool(player.get("has_pos", false)) or Vector2(player.pos).distance_to(Vector2(animal.pos)) > 48.0:
+		cl_livestock_action.rpc_id(peer, key, {"ok":false,"msg":"Đứng gần vật nuôi hơn để tương tác."})
+		return
+	if _livestock_action_busy.has(cid):
+		cl_livestock_action.rpc_id(peer, key, {"ok":false,"msg":"Đang xử lý thao tác vật nuôi."})
+		return
+	var body := JSON.stringify({"cid":cid,"generation":generation,"at":int(Time.get_unix_time_from_system()),"animal_id":animal_id,"action":action})
+	var signature := Crypto.new().hmac_digest(HashingContext.HASH_SHA256, _auth_secret, ("hvm-livestock-action:" + body).to_utf8_buffer()).hex_encode()
+	_livestock_action_busy[cid] = true
+	Server._post("livestock_action.php", {"body":body,"signature":signature}, func(result: Dictionary):
+		_livestock_action_busy.erase(cid)
+		var current: Dictionary = players.get(peer, {})
+		if current.is_empty() or str(current.get("character_id", "")) != cid or int(current.get("generation", -1)) != generation:
+			return
+		cl_livestock_action.rpc_id(peer, key, result)
+	)
+
+@rpc("authority", "call_remote", "reliable")
+func cl_livestock_action(key: String, result: Dictionary) -> void:
+	if not online or str(livestock_action_order.get("key", "")) != key:
+		return
+	livestock_action_order.clear()
+	if bool(result.get("ok", false)):
+		Server._apply_state(result)
+	if is_instance_valid(UIManager.hud):
+		UIManager.hud.show_farm_notice(str(result.get("msg", "Không thể tương tác với vật nuôi.")))
+	livestock_action_result.emit(key, result)

@@ -19,7 +19,25 @@
 		"natural_actions": [],
 		"old_days": 80,
 		"produce_days": 14,
-		"products": []
+		"products": [
+			{
+				"item": "egg",
+				"method": "natural",
+				"age": 14,
+				"cycle": 1,
+				"quantity": 1,
+				"requires_fed": true,
+				"animation": "an_down",
+				"after_scene": ""
+			}
+		],
+		"species_key": "chicken",
+		"feed_item": "ngo",
+		"breeding_enabled": true,
+		"breeding_chance": 10,
+		"breeding_happiness": 70,
+		"offspring_scene": "res://scn/Animals/ga_con.tscn",
+		"incubation_days": 3
 	},
 	"res://scn/animals/ga.tscn": {
 		"kind": "livestock",
