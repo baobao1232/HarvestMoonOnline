@@ -16,7 +16,7 @@ Output
 ------
 
 Each PNG is a horizontal sprite sheet. Frames are 64x64 pixels, with
-transparent background. Directions are down, left, up and right.
+transparent background. Directions are down, left, up and right. Rendered colors are quantized to the palette extracted from the existing idle_animation.png and Run_animation.png character sheets. The quantizer uses the nearest palette color per pixel and intentionally does not add dithering.
 
 The baker reads the existing model at:
   Assest/Character/character.glb
@@ -24,7 +24,5 @@ The baker reads the existing model at:
 Animation clips are mapped from the current runtime renderer:
   Idle, Run, Hoe, Water, Sickle, Chop
 
-A missing animation clip is skipped with a warning. Review the generated
-sheets beside the game's existing pixel-art sprites before switching the
-runtime character over. The existing GLB viewport renderer and gameplay
+A missing animation clip is skipped with a warning. The baker uses the existing 2D character sprites as its color reference, so the GLB render is mapped into the same color palette instead of keeping its original 3D gradients. This aligns color treatment, but does not automatically reproduce hand-painted outlines or pixel-art anatomy. Review the generated sheets beside the game's existing pixel-art sprites before switching the runtime character over. The existing GLB viewport renderer and gameplay
 animation controller are left untouched by this tool.
