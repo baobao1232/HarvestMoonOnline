@@ -132,7 +132,8 @@ func _setup_render_scene(model_scene: PackedScene) -> void:
 	world.add_child(fill)
 
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_CLEAR
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.0, 0.0, 0.0, 0.0)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.8, 0.82, 0.9)
 	environment.ambient_light_energy = 0.8
