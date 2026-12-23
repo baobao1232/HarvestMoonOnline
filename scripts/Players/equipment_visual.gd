@@ -12,6 +12,9 @@ const SLOT_BONES := {
 	"boots": &"L_Ankle",
 }
 
+# Backward-compatible alias for older player scripts still referencing LAYER_NODES.
+const LAYER_NODES := SLOT_BONES
+
 static func apply(character: Node, gear: Dictionary) -> void:
 	if not is_instance_valid(character):
 		return
