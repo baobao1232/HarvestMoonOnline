@@ -49,6 +49,7 @@ var preview_running := false
 var product_rows: VBoxContainer
 var product_entries: Array[Dictionary] = []
 var item_choices: Dictionary = {}
+var feed_item_choices: Dictionary = {}
 var action_list: OptionButton
 var action_entries: Array[Dictionary] = []
 var action_index := -1
@@ -298,6 +299,7 @@ func open_for(path: String) -> void:
 	for entry in product_entries: entry.row.queue_free()
 	product_entries.clear()
 	item_choices.clear()
+	feed_item_choices.clear()
 	_scan_items("res://scripts/Items")
 	_refresh_feed_items(str(cfg.get("feed_item", "")))
 	feed_item_choice.disabled = not stage_owners.is_empty()
@@ -738,10 +740,10 @@ func _refresh_feed_items(saved: String) -> void:
 	feed_item_choice.clear()
 	feed_item_choice.add_item("-- Không chọn thức ăn --")
 	feed_item_choice.set_item_metadata(0, "")
-	var ids := item_choices.keys()
+	var ids := feed_item_choices.keys()
 	ids.sort()
 	for id in ids:
-		feed_item_choice.add_item("%s [%s]" % [str(item_choices[id]), str(id)])
+		feed_item_choice.add_item("%s [%s]" % [str(feed_item_choices[id]), str(id)])
 		feed_item_choice.set_item_metadata(feed_item_choice.item_count - 1, str(id))
 		if str(id) == saved:
 			feed_item_choice.select(feed_item_choice.item_count - 1)
@@ -753,7 +755,9 @@ func _scan_items(path: String) -> void:
 	for file in dir.get_files():
 		if not file.ends_with(".tres"): continue
 		var item := ResourceLoader.load(path.path_join(file)) as ItemData
-		if item != null and not item.id.is_empty(): item_choices[item.id] = item.name
+		if item != null and not item.id.is_empty():
+			item_choices[item.id] = item.name
+			if item.is_food(): feed_item_choices[item.id] = item.name
 
 func _item_choice(parent: Node, title: String, saved: String) -> OptionButton:
 	_label(parent,title)
