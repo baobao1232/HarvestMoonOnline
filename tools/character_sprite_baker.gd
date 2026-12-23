@@ -28,7 +28,12 @@ const FRAME_COUNTS := {
 	"chop": 4,
 }
 const FRAME_SIZE := 64
+const PALETTE_SOURCE_PATHS := [
+	"res://Assest/Character/idle_animation.png",
+	"res://Assest/Character/Run_animation.png",
+]
 
+var _game_palette: Array[Color] = []
 var _viewport: SubViewport
 var _pivot: Node3D
 var _camera: Camera3D
@@ -47,6 +52,7 @@ func _bake() -> void:
 		return
 
 	_setup_render_scene(model_scene)
+	_load_reference_palette()
 	if _animation_player == null:
 		push_error("CharacterSpriteBaker: GLB không có AnimationPlayer.")
 		get_tree().quit(1)
@@ -156,6 +162,7 @@ func _bake_clip_direction(action: String, clip_name: String, direction: String) 
 			push_warning("Frame render rỗng: %s/%s" % [action, direction])
 			continue
 		frame.convert(Image.FORMAT_RGBA8)
+		_quantize_to_game_palette(frame)
 		sheet.blit_rect(frame, Rect2i(0, 0, FRAME_SIZE, FRAME_SIZE), Vector2i(frame_index * FRAME_SIZE, 0))
 
 	return sheet
@@ -214,3 +221,53 @@ func _find_animation_player(node: Node) -> AnimationPlayer:
 		if found != null:
 			return found
 	return null
+
+
+## Build the palette from the existing in-game 2D character sprites.
+## This keeps the baked GLB character inside the same color family as HVM.
+func _load_reference_palette() -> void:
+	var seen: Dictionary = {}
+	_game_palette.clear()
+	for source_path in PALETTE_SOURCE_PATHS:
+		var reference := Image.load_from_file(ProjectSettings.globalize_path(source_path))
+		if reference == null or reference.is_empty():
+			push_warning("Không đọc được palette tham chiếu: " + source_path)
+			continue
+		for y in range(reference.get_height()):
+			for x in range(reference.get_width()):
+				var color := reference.get_pixel(x, y)
+				if color.a < 0.5:
+					continue
+				var key := color.to_rgba32()
+				if not seen.has(key):
+					seen[key] = true
+					_game_palette.append(Color(color.r, color.g, color.b, 1.0))
+	if _game_palette.is_empty():
+		push_warning("Không có palette tham chiếu; sprite sheet giữ màu render gốc.")
+	else:
+		print("HVM palette loaded: ", _game_palette.size(), " colors from existing character sprites.")
+
+
+## Map every opaque rendered pixel to its closest color in the existing sprite palette.
+## No dithering is applied, preserving clean, readable pixel clusters.
+func _quantize_to_game_palette(image: Image) -> void:
+	if _game_palette.is_empty():
+		return
+	for y in range(image.get_height()):
+		for x in range(image.get_width()):
+			var source := image.get_pixel(x, y)
+			if source.a < 0.5:
+				image.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+				continue
+			var best_color: Color = _game_palette[0]
+			var best_distance := INF
+			for palette_color in _game_palette:
+				var dr: float = source.r - palette_color.r
+				var dg: float = source.g - palette_color.g
+				var db: float = source.b - palette_color.b
+				# Slightly favor green/blue distinctions common in the game's sprite palette.
+				var distance := dr * dr * 0.30 + dg * dg * 0.59 + db * db * 0.11
+				if distance < best_distance:
+					best_distance = distance
+					best_color = palette_color
+			image.set_pixel(x, y, best_color)
