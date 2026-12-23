@@ -116,6 +116,7 @@ func _build_baked_sprite_frames() -> bool:
 		_baked_sprite.name = "Baked2DCharacter"
 		_baked_sprite.position = Vector2.ZERO
 		_baked_sprite.centered = true
+		_baked_sprite.scale = Vector2(2.0, 2.0)
 		_baked_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(_baked_sprite)
 	_baked_sprite.sprite_frames = frames
@@ -155,9 +156,10 @@ func _sync_baked_animation() -> void:
 		_active_animation = target
 	var source_count := maxi(1, _controller.sprite_frames.get_frame_count(_controller.animation))
 	var target_count: int = FRAME_COUNTS[action]
-	var source_frame := _controller.frame
-	var mapped_frame := mini(target_count - 1, int(floor(float(source_frame) / float(source_count) * target_count)))
-	_baked_sprite.set_frame_and_progress(mapped_frame, _controller.frame_progress)
+	var source_progress := (float(_controller.frame) + _controller.frame_progress) / float(source_count)
+	var target_progress := clampf(source_progress, 0.0, 0.9999) * float(target_count)
+	var mapped_frame := mini(target_count - 1, int(floor(target_progress)))
+	_baked_sprite.set_frame_and_progress(mapped_frame, target_progress - float(mapped_frame))
 
 func _sync_model_animation() -> void:
 	if not _animation_player:
