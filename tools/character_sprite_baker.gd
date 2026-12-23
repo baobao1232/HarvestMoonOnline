@@ -104,6 +104,7 @@ func _setup_render_scene(model_scene: PackedScene) -> void:
 		push_error("CharacterSpriteBaker: root của GLB không phải Node3D.")
 		return
 	_pivot.add_child(model)
+	_apply_pixel_material_filter(model)
 	_animation_player = _find_animation_player(model)
 
 	_camera = Camera3D.new()
@@ -125,7 +126,7 @@ func _setup_render_scene(model_scene: PackedScene) -> void:
 	world.add_child(fill)
 
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_SKY
+	environment.background_mode = Environment.BG_CLEAR
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.8, 0.82, 0.9)
 	environment.ambient_light_energy = 0.8
@@ -187,6 +188,22 @@ func _fit_camera(model: Node3D) -> void:
 	_camera.size = largest * 2.35
 	_camera.position = center + Vector3(0.0, largest * 0.28, largest * 2.8)
 	_camera.look_at(center, Vector3.UP)
+
+
+
+func _apply_pixel_material_filter(root: Node) -> void:
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		for surface_index in range(mesh_instance.mesh.get_surface_count()):
+			var source_material := mesh_instance.get_active_material(surface_index)
+			if source_material == null:
+				continue
+			var pixel_material := source_material.duplicate(true) as Material
+			if pixel_material is BaseMaterial3D:
+				(pixel_material as BaseMaterial3D).texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				mesh_instance.set_surface_override_material(surface_index, pixel_material)
 
 
 func _find_animation_player(node: Node) -> AnimationPlayer:
