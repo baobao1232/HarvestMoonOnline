@@ -83,6 +83,8 @@ void fragment() {
 var _pixel_light_material: ShaderMaterial
 var _layer_sprites: Dictionary = {}
 var _layer_textures: Dictionary = {}
+var _layer_base_positions: Dictionary = {}
+var _layer_direction := ""
 var _using_layer_character := false
 var _layer_phase := 0.0
 
@@ -222,13 +224,15 @@ func _set_layer_direction(direction: String) -> void:
 		var size := layer.texture.get_size()
 		var anchor_y := size.y * 0.5 if i == 0 else size.y - 1.0
 		layer.position = Vector2((points[i].x - 32.0) * 2.0, (32.0 - points[i].y) * 2.0 + (anchor_y - size.y * 0.5) * 2.0)
+		_layer_base_positions[part] = layer.position
 		layer.z_index = int(round(float(depths[i]) * 10.0))
 		layer.rotation = 0.0
 		layer.visible = true
+	_layer_direction = direction
 
 
 func _sync_layer_character() -> void:
-	if _last_direction != _active_animation.get_slice("_", -1):
+	if _last_direction != _layer_direction:
 		_set_layer_direction(_last_direction)
 	var action := _resolve_action()
 	var frame_count := maxi(1, _controller.sprite_frames.get_frame_count(_controller.animation))
@@ -239,7 +243,7 @@ func _sync_layer_character() -> void:
 	var use_amount := 1.0 if action in ["hoe", "water", "sickle", "swing"] else 0.0
 	for part in LAYER_PARTS:
 		var layer: Sprite2D = _layer_sprites[part]
-		layer.position.y = layer.position.y
+		layer.position = _layer_base_positions.get(part, Vector2.ZERO)
 		layer.rotation = 0.0
 		if part in ["tay-trai", "tay-phai", "vai-trai", "vai-phai"]:
 			var side_sign := -1.0 if part.ends_with("trai") else 1.0
