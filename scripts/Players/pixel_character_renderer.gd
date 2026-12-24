@@ -103,11 +103,9 @@ func _ready() -> void:
 		call_deferred("_fit_camera")
 
 func _process(_delta: float) -> void:
-	var camera_2d := get_viewport().get_camera_2d()
-	if camera_2d:
-		var canvas_transform := camera_2d.get_canvas_transform()
-		var screen_position := canvas_transform * global_position
-		global_position = canvas_transform.affine_inverse() * screen_position.round()
+	# Pixel snapping is already enabled globally in project.godot.
+	# Do not rewrite global_position every rendered frame: doing so feeds the
+	# camera transform back into physics movement and causes visible shimmer.
 	if _using_baked_sheets and _pixel_light_material:
 		var sun: Vector2 = ShadowManager.sun_dir if is_instance_valid(ShadowManager) else Vector2(-1.0, -0.5)
 		_pixel_light_material.set_shader_parameter("sun_direction", sun)
