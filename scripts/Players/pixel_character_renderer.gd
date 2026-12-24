@@ -81,6 +81,27 @@ void fragment() {
 }
 """
 var _pixel_light_material: ShaderMaterial
+var _layer_sprites: Dictionary = {}
+var _layer_textures: Dictionary = {}
+var _using_layer_character := false
+var _layer_phase := 0.0
+
+const LAYER_PARTS := ["body", "head", "vai-trai", "tay-trai", "vai-phai", "tay-phai", "daugoi-trai", "chan-trai", "daugoi-phai", "chan-phai"]
+const LAYER_DIRECTIONS := ["down", "left", "right", "up"]
+const LAYER_BASE_POINTS := [
+	Vector2(32, 34), Vector2(32, 29), Vector2(27, 31), Vector2(25, 34),
+	Vector2(37, 31), Vector2(39, 34), Vector2(29, 36), Vector2(29, 40),
+	Vector2(35, 36), Vector2(35, 40)
+]
+const LAYER_SIDE_POINTS := [
+	Vector2(32, 34), Vector2(32, 29), Vector2(30, 31), Vector2(29, 34),
+	Vector2(34, 31), Vector2(35, 34), Vector2(31, 36), Vector2(31, 40),
+	Vector2(33, 36), Vector2(33, 40)
+]
+const LAYER_BASE_DEPTHS := [0.0, 4.0, 1.0, 2.0, 1.0, 2.0, -1.0, -0.5, -1.0, -0.5]
+const LAYER_LEFT_DEPTHS := [0.0, 4.0, 2.5, 3.0, -2.5, -2.0, 1.5, 2.0, -1.5, -1.0]
+const LAYER_RIGHT_DEPTHS := [0.0, 4.0, -2.5, -2.0, 2.5, 3.0, -1.5, -1.0, 1.5, 2.0]
+
 
 func _ready() -> void:
 	centered = true
@@ -101,6 +122,15 @@ func _ready() -> void:
 		return
 
 	_animation_player = _find_animation_player(_model)
+	_using_layer_character = _build_layer_character()
+	if _using_layer_character:
+		texture = null
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if _controller:
+			_controller.hide()
+		print("PixelCharacterRenderer: đang dùng nhân vật pixel ghép từ 10 bộ phận 2D.")
+		return
+
 	_using_baked_sheets = _build_baked_sprite_frames()
 	if _using_baked_sheets:
 		texture = null
@@ -130,16 +160,96 @@ func _process(_delta: float) -> void:
 	# Pixel snapping is already enabled globally in project.godot.
 	# Do not rewrite global_position every rendered frame: doing so feeds the
 	# camera transform back into physics movement and causes visible shimmer.
-	if _using_baked_sheets and _pixel_light_material:
-		var sun: Vector2 = ShadowManager.sun_dir if is_instance_valid(ShadowManager) else Vector2(-1.0, -0.5)
-		_pixel_light_material.set_shader_parameter("sun_direction", sun)
 	if not _controller:
 		return
 	_sync_direction()
-	if _using_baked_sheets:
+	if _using_layer_character:
+		_sync_layer_character()
+	elif _using_baked_sheets:
 		_sync_baked_animation()
 	else:
 		_sync_model_animation()
+
+func _build_layer_character() -> bool:
+	var loaded: Dictionary = {}
+	for part in LAYER_PARTS:
+		for direction in LAYER_DIRECTIONS:
+			var path := "res://Assest/Character/layer-character/%s/%s.png" % [part, direction]
+			if not ResourceLoader.exists(path):
+				push_warning("PixelCharacterRenderer: thiếu layer " + path)
+				return false
+			var image := Image.new()
+			if image.load(path) != OK or image.is_empty():
+				push_warning("PixelCharacterRenderer: không đọc được layer " + path)
+				return false
+			image.convert(Image.FORMAT_RGBA8)
+			var used := image.get_used_rect()
+			if not used.has_area():
+				push_warning("PixelCharacterRenderer: layer rỗng " + path)
+				return false
+			var cropped := image.get_region(used)
+			loaded[part + "/" + direction] = ImageTexture.create_from_image(cropped)
+
+	for part in LAYER_PARTS:
+		var layer := Sprite2D.new()
+		layer.name = "PixelLayer_" + part
+		layer.centered = true
+		layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
+		layer.scale = Vector2(2.0, 2.0)
+		layer.z_as_relative = true
+		add_child(layer)
+		_layer_sprites[part] = layer
+	_layer_textures = loaded
+	_set_layer_direction(_last_direction)
+	return true
+
+
+func _set_layer_direction(direction: String) -> void:
+	var dir_index := LAYER_DIRECTIONS.find(direction)
+	if dir_index < 0:
+		dir_index = 0
+	var side := direction == "left" or direction == "right"
+	var points: Array = LAYER_SIDE_POINTS if side else LAYER_BASE_POINTS
+	var depths: Array = LAYER_LEFT_DEPTHS if direction == "left" else (LAYER_RIGHT_DEPTHS if direction == "right" else LAYER_BASE_DEPTHS)
+	for i in range(LAYER_PARTS.size()):
+		var part: String = LAYER_PARTS[i]
+		var layer: Sprite2D = _layer_sprites[part]
+		var key := part + "/" + direction
+		layer.texture = _layer_textures.get(key)
+		if layer.texture == null:
+			continue
+		var size := layer.texture.get_size()
+		var anchor_y := size.y * 0.5 if i == 0 else size.y - 1.0
+		layer.position = Vector2((points[i].x - 32.0) * 2.0, (32.0 - points[i].y) * 2.0 + (anchor_y - size.y * 0.5) * 2.0)
+		layer.z_index = int(round(float(depths[i]) * 10.0))
+		layer.rotation = 0.0
+		layer.visible = true
+
+
+func _sync_layer_character() -> void:
+	if _last_direction != _active_animation.get_slice("_", -1):
+		_set_layer_direction(_last_direction)
+	var action := _resolve_action()
+	var frame_count := maxi(1, _controller.sprite_frames.get_frame_count(_controller.animation))
+	var progress := (float(_controller.frame) + _controller.frame_progress) / float(frame_count)
+	_layer_phase = progress * TAU
+	var swing := sin(_layer_phase)
+	var run_amount := 1.0 if action == "run" else 0.0
+	var use_amount := 1.0 if action in ["hoe", "water", "sickle", "swing"] else 0.0
+	for part in LAYER_PARTS:
+		var layer: Sprite2D = _layer_sprites[part]
+		layer.position.y = layer.position.y
+		layer.rotation = 0.0
+		if part in ["tay-trai", "tay-phai", "vai-trai", "vai-phai"]:
+			var side_sign := -1.0 if part.ends_with("trai") else 1.0
+			layer.rotation = swing * 0.13 * run_amount * side_sign
+			if use_amount > 0.0 and part in ["tay-trai", "tay-phai"]:
+				layer.rotation += -0.35 * use_amount * side_sign * (0.5 + 0.5 * sin(_layer_phase))
+		elif part in ["chan-trai", "chan-phai", "daugoi-trai", "daugoi-phai"]:
+			var side_sign := -1.0 if part.ends_with("trai") else 1.0
+			layer.position.y += sin(_layer_phase + (PI if side_sign > 0.0 else 0.0)) * 1.25 * run_amount
+
 
 func _build_baked_sprite_frames() -> bool:
 	var frames := SpriteFrames.new()
