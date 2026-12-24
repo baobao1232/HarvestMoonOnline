@@ -57,6 +57,46 @@ enum ToolType { NONE, HOE, AXE, PICKAXE, WATERING_CAN, SICKLE, HAMMER }
 @export var seasons : Array[int] = [0, 1, 2, 3] # 0 xuân, 1 hè, 2 thu, 3 đông
 
 # ===============================
+# EQUIP LAYER (sheet vẽ lên nhân vật, cùng bố cục với sheet gốc của player)
+# ===============================
+@export_group("Equip Layer")
+@export var layer_idle : Texture2D        # ↔ idle_animation.png
+@export var layer_run : Texture2D         # ↔ Run_animation.png
+@export var layer_raihat : Texture2D      # ↔ raihatgiong.png
+@export var layer_showitem : Texture2D    # ↔ show_item.png
+@export var layer_use_hoe : Texture2D     # ↔ use_tool_animation.png
+@export var layer_use_sickle : Texture2D  # ↔ use_sickle_animation.png
+@export var layer_use_swing : Texture2D   # ↔ use_swing_animation.png
+@export var layer_use_water : Texture2D   # ↔ use_water_animation.png
+@export_group("")
+
+# tên property → tên file (không đuôi) của sheet gốc trên Player
+const LAYER_BASE_NAMES := {
+	"layer_idle": "idle_animation",
+	"layer_run": "Run_animation",
+	"layer_raihat": "raihatgiong",
+	"layer_showitem": "show_item",
+	"layer_use_hoe": "use_tool_animation",
+	"layer_use_sickle": "use_sickle_animation",
+	"layer_use_swing": "use_swing_animation",
+	"layer_use_water": "use_water_animation",
+}
+
+
+# {tên sheet gốc: texture layer}, chỉ gồm những ô đã kéo ảnh vào
+func get_layer_sheets() -> Dictionary:
+	var out := {}
+	for prop in LAYER_BASE_NAMES:
+		var t = get(prop)
+		if t != null:
+			out[LAYER_BASE_NAMES[prop]] = t
+	return out
+
+
+func has_layer() -> bool:
+	return not get_layer_sheets().is_empty()
+
+# ===============================
 # RARITY
 # ===============================
 enum Rarity {
@@ -96,16 +136,6 @@ enum EquipSlot {
 }
 
 @export var equip_slot : EquipSlot = EquipSlot.NONE
-
-# Modular 3D equipment. Assign a GLB scene to this field in the item resource.
-# The model is attached to the matching bone on the character's GLB skeleton.
-@export_group("3D Equipment")
-@export var equip_model: PackedScene
-@export var equip_bone: StringName = &"" # Empty = use the slot's default bone.
-@export var equip_position := Vector3.ZERO
-@export var equip_rotation_degrees := Vector3.ZERO
-@export var equip_scale := Vector3.ONE
-@export_group("")
 
 
 # ===============================
