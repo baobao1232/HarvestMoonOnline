@@ -9,6 +9,8 @@ const LAYER_NODES := {
 }
 
 
+const SLOT_BONES := LAYER_NODES # Compatibility for the current equipment-loading call sites.
+
 const SLOT_TYPES := {
 	"helmet": ItemData.EquipSlot.HELMET,
 	"armor": ItemData.EquipSlot.ARMOR,
