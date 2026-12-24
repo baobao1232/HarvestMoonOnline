@@ -42,18 +42,42 @@ const PIXEL_LIGHT_SHADER := """
 shader_type canvas_item;
 uniform vec2 sun_direction = vec2(-1.0, -0.5);
 uniform float shade_strength : hint_range(0.0, 0.5) = 0.22;
+uniform float pixel_resolution = 64.0;
+
 void fragment() {
 	vec4 source = texture(TEXTURE, UV) * COLOR;
 	if (source.a <= 0.001) {
 		COLOR = source;
 		return;
 	}
+
+	// Quantized lighting keeps the shading crisp instead of painting a smooth
+	// gradient over the pixel-art sprite.
 	vec2 p = (UV - vec2(0.5, 0.58)) * vec2(1.0, 1.35);
 	vec3 normal = normalize(vec3(p.x, -p.y, 0.9));
 	vec3 light_dir = normalize(vec3(-sun_direction.x, sun_direction.y, 0.75));
 	float diffuse = max(dot(normal, light_dir), 0.0);
-	float lighting = 1.0 - shade_strength + diffuse * shade_strength;
-	COLOR = vec4(source.rgb * lighting, source.a);
+	float band = floor(clamp(diffuse, 0.0, 1.0) * 3.0 + 0.5) / 3.0;
+	float lighting = 1.0 - shade_strength + band * shade_strength;
+	vec3 color = source.rgb * lighting;
+
+	// The baked model's near-black hair has no painted highlights. Re-map
+	// only dark opaque pixels in the top/head region to a warm 3-tone brown
+	// ramp, with pixel-sized highlight clusters (no blur or smooth gradient).
+	float luminance = dot(source.rgb, vec3(0.299, 0.587, 0.114));
+	if (UV.y < 0.31 && luminance < 0.20) {
+		vec2 pixel = floor(UV * pixel_resolution);
+		float streak_a = mod(pixel.x + floor(pixel.y * 0.45), 11.0);
+		float streak_b = mod(pixel.x * 2.0 + floor(pixel.y * 0.7), 17.0);
+		float highlight = step(8.0, streak_a) * step(5.0, streak_b);
+		float midtone = step(0.045, luminance);
+		vec3 hair_shadow = vec3(0.075, 0.043, 0.030);
+		vec3 hair_base = vec3(0.16, 0.085, 0.047);
+		vec3 hair_light = vec3(0.34, 0.20, 0.105);
+		color = mix(hair_shadow, hair_base, midtone);
+		color = mix(color, hair_light, highlight * (0.45 + band * 0.35));
+	}
+	COLOR = vec4(color, source.a);
 }
 """
 var _pixel_light_material: ShaderMaterial
